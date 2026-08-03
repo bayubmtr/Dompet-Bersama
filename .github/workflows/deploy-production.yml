@@ -132,13 +132,14 @@ jobs:
         run: |
           SCHEMA_FILE="$RUNNER_TEMP/dompet-d1-schema.json"
           ERROR_FILE="$RUNNER_TEMP/dompet-d1-schema.error"
-          if ! npx wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --remote --command "SELECT COUNT(*) AS column_count FROM pragma_table_info('users') WHERE name = 'google_sub'" --json > "$SCHEMA_FILE" 2> "$ERROR_FILE"; then
+          if ! npx wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --remote --command "PRAGMA table_info('users')" --json > "$SCHEMA_FILE" 2> "$ERROR_FILE"; then
             sed -n '1,120p' "$SCHEMA_FILE" >&2
             sed -n '1,120p' "$ERROR_FILE" >&2
             exit 1
           fi
           SCHEMA_JSON="$(<"$SCHEMA_FILE")"
-          COLUMN_COUNT="$(jq -er '.. | objects | select(has("column_count")) | .column_count' <<< "$SCHEMA_JSON")"
+          jq -c '[.[].results[] | {name, type, not_null: .notnull, primary_key: .pk}]' <<< "$SCHEMA_JSON"
+          COLUMN_COUNT="$(jq -er '[.[].results[] | select(.name == "google_sub")] | length' <<< "$SCHEMA_JSON")"
           if [ "$COLUMN_COUNT" = "0" ]; then
             npx wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --remote --file backend/migrations/003_google_auth.sql --yes
           elif [ "$COLUMN_COUNT" != "1" ]; then
