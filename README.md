@@ -109,7 +109,7 @@ npm run be:typecheck
 npm run android:check
 ```
 
-GitHub Actions menjalankan lint, type-check, unit test Android, Android lint, dan debug build untuk setiap pull request. Setiap push ke `main` menjalankan signed Android release terlebih dahulu, menyisipkan APK ke web bundle, lalu mendeploy keduanya ke Cloudflare Pages.
+GitHub Actions menjalankan lint, type-check, unit test Android, Android lint, dan debug build untuk setiap pull request. Push ke `main` selalu memvalidasi dan mendeploy API serta web. Signed APK/AAB hanya dibangun ulang jika source web/mobile atau dependency aplikasi berubah; deployment backend/dokumentasi memakai kembali APK produksi yang sudah ada agar pipeline lebih cepat. Build Android juga dapat dipaksa melalui input `build_android` saat menjalankan workflow production secara manual.
 
 ### GitHub Variables dan Secrets
 
@@ -159,7 +159,7 @@ Deploy frontend ke Cloudflare Pages:
 npm run deploy:web
 ```
 
-Deployment production normal dilakukan otomatis oleh workflow [`Production Build and Deploy`](.github/workflows/deploy-production.yml). APK signed terbaru tersedia dari tombol **Download App Android** di halaman login atau langsung melalui `/dompet-bersama.apk`. APK tidak disimpan di Git; workflow membangunnya dari release keystore sebelum setiap deployment.
+Deployment production normal dilakukan otomatis oleh workflow [`Production Build and Deploy`](.github/workflows/deploy-production.yml). APK signed terbaru tersedia dari tombol **Download App Android** di halaman login atau langsung melalui `/dompet-bersama.apk`. APK tidak disimpan di Git. Workflow hanya membangunnya ulang saat perubahan memengaruhi aplikasi Android, sementara deployment lain mempertahankan APK produksi sebelumnya pada bundle Cloudflare Pages.
 
 ### Upgrade database lama
 
