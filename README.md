@@ -162,6 +162,15 @@ npm run deploy:web
 
 Deployment production normal dilakukan otomatis oleh workflow [`Production Build and Deploy`](.github/workflows/deploy-production.yml). APK signed terbaru tersedia dari tombol **Download App Android** di halaman login atau langsung melalui `/dompet-bersama.apk`. APK tidak disimpan di Git. Workflow hanya membangunnya ulang saat perubahan memengaruhi aplikasi Android, sementara deployment lain mempertahankan APK produksi sebelumnya pada bundle Cloudflare Pages.
 
+### Kebijakan update Android
+
+Setiap signed build menerbitkan metadata `/android-release.json` secara otomatis. Batas versi Android yang masih didukung diatur melalui [`public/android-update-policy.json`](public/android-update-policy.json):
+
+- `minimumSupportedVersionCode: 0` — semua versi yang memiliki pemeriksa update masih boleh digunakan; update terbaru dapat disembunyikan per versi.
+- Isi dengan `versionCode` dari `/android-release.json` — semua build di bawah angka tersebut terkunci dan wajib memperbarui APK.
+
+Mengubah file policy saja tidak memicu build Android. Workflow mempertahankan APK dan metadata release terakhir, lalu hanya mendeploy policy baru. Jangan menetapkan minimum melebihi `versionCode` release terbaru; aplikasi mengabaikan policy yang tidak valid agar kesalahan konfigurasi tidak mengunci pengguna.
+
 ### Upgrade database lama
 
 Migrasi sinkronisasi bersifat additive: menambah metadata dan index tanpa menghapus record lama. Tetap buat backup sebelum migration production:

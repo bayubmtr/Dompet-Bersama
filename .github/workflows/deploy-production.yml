@@ -51,7 +51,8 @@ jobs:
             elif ! git diff --quiet "$BEFORE_SHA" "$CURRENT_SHA" -- \
               android src public scripts/prepare-android-assets.mjs \
               package.json package-lock.json capacitor.config.json vite.config.js \
-              index.html .env.production; then
+              index.html .env.production \
+              ':(exclude)public/android-update-policy.json'; then
               REQUIRED=true
             fi
           fi
@@ -198,6 +199,15 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk dist/dompet-bersama.apk
           sha256sum dist/dompet-bersama.apk > dist/dompet-bersama.apk.sha256
+          APK_SHA256="$(sha256sum dist/dompet-bersama.apk | cut -d ' ' -f 1)"
+          jq -n \
+            --argjson versionCode "$ANDROID_VERSION_CODE" \
+            --arg versionName "$ANDROID_VERSION_NAME" \
+            --arg downloadUrl "https://dompet.bayubmtr.my.id/dompet-bersama.apk" \
+            --arg sha256 "$APK_SHA256" \
+            --arg releasedAt "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+            '{versionCode: $versionCode, versionName: $versionName, downloadUrl: $downloadUrl, sha256: $sha256, releasedAt: $releasedAt}' \
+            > dist/android-release.json
 
       - name: Preserve current production APK
         if: steps.android.outputs.required != 'true'
@@ -205,7 +215,11 @@ jobs:
           curl --fail --location --silent --show-error --retry 3 \
             --output dist/dompet-bersama.apk \
             https://dompet.bayubmtr.my.id/dompet-bersama.apk
+          curl --fail --location --silent --show-error --retry 3 \
+            --output dist/android-release.json \
+            https://dompet.bayubmtr.my.id/android-release.json
           test -s dist/dompet-bersama.apk
+          jq -e '.versionCode and .versionName and .downloadUrl' dist/android-release.json > /dev/null
           sha256sum dist/dompet-bersama.apk > dist/dompet-bersama.apk.sha256
 
       - name: Upload signed Android artifacts
@@ -217,6 +231,7 @@ jobs:
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/bundle/release/app-release.aab
             dist/dompet-bersama.apk.sha256
+            dist/android-release.json
           if-no-files-found: error
           retention-days: 30
 

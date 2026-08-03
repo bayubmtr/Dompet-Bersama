@@ -18,6 +18,7 @@ import Onboarding from './pages/Onboarding.jsx';
 import { useApp } from './context/appContext.js';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { dismissTopOverlay } from './services/backNavigation.js';
+import AppUpdateGate from './components/AppUpdateGate.jsx';
 
 export default function App() {
   const { state } = useApp();
@@ -107,6 +108,8 @@ export default function App() {
           )
         } />
       </Routes>
+
+      <AppUpdateGate />
 
       {/* Toast ditangani oleh react-hot-toast di main.jsx */}
     </>
