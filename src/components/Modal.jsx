@@ -1,8 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { registerOverlayBackHandler } from '../services/backNavigation.js';
 
 export default function Modal({ isOpen, onClose, title, children }) {
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -10,6 +17,11 @@ export default function Modal({ isOpen, onClose, title, children }) {
       document.body.style.overflow = '';
     }
     return () => { document.body.style.overflow = ''; };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    return registerOverlayBackHandler(() => onCloseRef.current());
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -22,7 +34,7 @@ export default function Modal({ isOpen, onClose, title, children }) {
         {/* Header - Fixed */}
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>
-          <button className="btn-icon btn-secondary close-btn" onClick={onClose}>
+          <button className="btn-icon btn-secondary close-btn" onClick={onClose} aria-label={`Tutup ${title}`}>
             <X size={18} />
           </button>
         </div>
