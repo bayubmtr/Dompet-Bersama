@@ -4,6 +4,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-08-02",
   "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "GOOGLE_WEB_CLIENT_ID": "452490538540-ea3tqmq2e26e8o83j7k6r55svg3d31b3.apps.googleusercontent.com"
+  },
   "d1_databases": [
     {
       "binding": "DB",

@@ -1,6 +1,9 @@
 import type { Context } from 'hono';
 
-export type WorkerEnv = Cloudflare.Env & { JWT_SECRET: string };
+export type WorkerEnv = Cloudflare.Env & {
+  JWT_SECRET: string;
+  GOOGLE_WEB_CLIENT_ID: string;
+};
 
 export interface AppVariables {
   userId: string;

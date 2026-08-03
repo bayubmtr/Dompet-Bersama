@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT UNIQUE,
   password_hash TEXT,
   avatar_url TEXT,
+  google_sub TEXT,
   uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -136,6 +137,7 @@ CREATE TABLE IF NOT EXISTS debts (
 -- Indexes for Sync
 CREATE INDEX IF NOT EXISTS idx_groups_uploaded ON groups(uploaded_at);
 CREATE INDEX IF NOT EXISTS idx_users_uploaded ON users(uploaded_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_members_uploaded ON members(uploaded_at);
 CREATE INDEX IF NOT EXISTS idx_categories_uploaded ON categories(uploaded_at);
 CREATE INDEX IF NOT EXISTS idx_transactions_uploaded ON transactions(uploaded_at);

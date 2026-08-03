@@ -22,6 +22,7 @@ jobs:
     environment: production
     env:
       VITE_API_URL: ${{ vars.VITE_API_URL }}
+      VITE_GOOGLE_WEB_CLIENT_ID: ${{ vars.VITE_GOOGLE_WEB_CLIENT_ID }}
 
     steps:
       - name: Check out source
@@ -59,6 +60,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           test -n "$VITE_API_URL"
+          test -n "$VITE_GOOGLE_WEB_CLIENT_ID"
           test -n "$KEYSTORE_BASE64"
           test -n "$KEYSTORE_PASSWORD"
           test -n "$KEY_ALIAS"
@@ -83,6 +85,28 @@ jobs:
 
       - name: Type-check
         run: npm run typecheck
+
+      - name: Apply Google Auth database migration when needed
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          SCHEMA_JSON="$(npx wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --remote --command "SELECT COUNT(*) AS column_count FROM pragma_table_info('users') WHERE name = 'google_sub'" --json)"
+          COLUMN_COUNT="$(jq -er '.[0].results[0].column_count' <<< "$SCHEMA_JSON")"
+          if [ "$COLUMN_COUNT" = "0" ]; then
+            npx wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --remote --file backend/migrations/003_google_auth.sql --yes
+          elif [ "$COLUMN_COUNT" != "1" ]; then
+            echo "Unexpected users.google_sub column count: $COLUMN_COUNT" >&2
+            exit 1
+          fi
+
+      - name: Deploy Cloudflare Worker API
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config backend/wrangler.jsonc
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build web assets and sync Capacitor
         run: npm run android:update

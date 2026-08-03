@@ -15,6 +15,7 @@
     "be:d1:init": "wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --file=./backend/schema.sql --remote",
     "be:d1:init:local": "wrangler d1 execute DB --config backend/wrangler.jsonc --local --file=./backend/schema.sql",
     "be:d1:migrate:sync": "wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --file=./backend/migrations/002_sync_compatibility.sql --remote",
+    "be:d1:migrate:google-auth": "wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --file=./backend/migrations/003_google_auth.sql --remote",
     "deploy:web": "npm run build && wrangler pages deploy dist --project-name dompet-bersama",
     "android:build": "npm run build && npx cap sync android && npx cap open android",
     "android:run": "npx cap run android",

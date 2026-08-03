@@ -4,6 +4,81 @@ import type { AppBindings } from '../types';
 
 const auth = new Hono<AppBindings>();
 const PBKDF2_ITERATIONS = 100_000;
+const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
+const GOOGLE_ISSUERS = new Set(['accounts.google.com', 'https://accounts.google.com']);
+
+interface GoogleIdTokenPayload {
+  aud: string | string[];
+  email: string;
+  email_verified: boolean;
+  exp: number;
+  hd?: string;
+  iss: string;
+  name?: string;
+  nonce?: string;
+  picture?: string;
+  sub: string;
+}
+
+function decodeBase64Url(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padding = '='.repeat((4 - (normalized.length % 4)) % 4);
+  return base64ToBytes(normalized + padding);
+}
+
+function decodeJwtPart<T>(value: string): T {
+  return JSON.parse(new TextDecoder().decode(decodeBase64Url(value))) as T;
+}
+
+async function verifyGoogleIdToken(idToken: string, expectedAudience: string, expectedNonce: string): Promise<GoogleIdTokenPayload> {
+  const parts = idToken.split('.');
+  if (parts.length !== 3) throw new Error('Malformed Google ID token');
+
+  const header = decodeJwtPart<{ alg?: string; kid?: string }>(parts[0]);
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Unsupported Google ID token');
+
+  const response = await fetch(GOOGLE_JWKS_URL, { headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error('Unable to load Google signing keys');
+  const jwks = await response.json<{ keys?: Array<JsonWebKey & { kid?: string }> }>();
+  const jwk = jwks.keys?.find((key) => key.kid === header.kid && key.kty === 'RSA');
+  if (!jwk) throw new Error('Unknown Google signing key');
+
+  const publicKey = await crypto.subtle.importKey(
+    'jwk',
+    jwk,
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['verify'],
+  );
+  const signatureValid = await crypto.subtle.verify(
+    'RSASSA-PKCS1-v1_5',
+    publicKey,
+    decodeBase64Url(parts[2]),
+    new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
+  );
+  if (!signatureValid) throw new Error('Invalid Google ID token signature');
+
+  const payload = decodeJwtPart<GoogleIdTokenPayload>(parts[1]);
+  const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  const now = Math.floor(Date.now() / 1000);
+  if (!audiences.includes(expectedAudience)) throw new Error('Invalid Google ID token audience');
+  if (!GOOGLE_ISSUERS.has(payload.iss)) throw new Error('Invalid Google ID token issuer');
+  if (!Number.isFinite(payload.exp) || payload.exp <= now - 30) throw new Error('Expired Google ID token');
+  if (!payload.sub || !payload.email || payload.email_verified !== true) throw new Error('Google account email is not verified');
+  if (!expectedNonce || payload.nonce !== expectedNonce) throw new Error('Invalid Google sign-in nonce');
+  return payload;
+}
+
+function parseGoogleLogin(body: unknown): { credential: string; nonce: string } | null {
+  if (!body || typeof body !== 'object') return null;
+  const data = body as Record<string, unknown>;
+  if (typeof data.credential !== 'string' || typeof data.nonce !== 'string') return null;
+  return { credential: data.credential.trim(), nonce: data.nonce.trim() };
+}
+
+async function createSessionToken(userId: string, secret: string): Promise<string> {
+  return sign({ userId, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7 }, secret, 'HS256');
+}
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -98,7 +173,7 @@ auth.post('/register', async (c) => {
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).bind(user.id, user.email, user.name, passwordHash, now, now, now).run();
 
-  const token = await sign({ userId: user.id, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7 }, c.env.JWT_SECRET, 'HS256');
+  const token = await createSessionToken(user.id, c.env.JWT_SECRET);
   return c.json({ user, token, message: 'Registrasi berhasil' }, 201);
 });
 
@@ -119,8 +194,72 @@ auth.post('/login', async (c) => {
 
   const safeUser = { ...user };
   delete safeUser.password_hash;
-  const token = await sign({ userId: user.id, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7 }, c.env.JWT_SECRET, 'HS256');
+  const token = await createSessionToken(String(user.id), c.env.JWT_SECRET);
   return c.json({ user: safeUser, token, message: 'Login berhasil' });
+});
+
+auth.post('/google', async (c) => {
+  const input = parseGoogleLogin(await c.req.json().catch(() => null));
+  if (!input?.credential || !input.nonce) return c.json({ error: 'Kredensial Google tidak lengkap' }, 400);
+  if (!c.env.GOOGLE_WEB_CLIENT_ID) return c.json({ error: 'Login Google belum dikonfigurasi' }, 503);
+
+  try {
+    const googleUser = await verifyGoogleIdToken(input.credential, c.env.GOOGLE_WEB_CLIENT_ID, input.nonce);
+    const email = googleUser.email.trim().toLowerCase();
+    const now = new Date().toISOString();
+
+    let user = await c.env.DB.prepare(
+      'SELECT * FROM users WHERE google_sub = ?'
+    ).bind(googleUser.sub).first<Record<string, unknown>>();
+
+    if (!user) {
+      const existingUser = await c.env.DB.prepare(
+        'SELECT * FROM users WHERE email = ? COLLATE NOCASE'
+      ).bind(email).first<Record<string, unknown>>();
+
+      if (existingUser) {
+        // Google is authoritative for Gmail and managed Workspace accounts. This prevents
+        // an old account with a third-party email from being silently taken over.
+        const isGoogleAuthoritative = email.endsWith('@gmail.com') || Boolean(googleUser.hd);
+        if (!isGoogleAuthoritative) {
+          return c.json({ error: 'Email ini sudah terdaftar. Masuk dengan password untuk menautkan akun secara aman.' }, 409);
+        }
+        await c.env.DB.prepare(`
+          UPDATE users
+          SET google_sub = ?, avatar_url = COALESCE(avatar_url, ?), updated_at = ?, uploaded_at = ?
+          WHERE id = ?
+        `).bind(googleUser.sub, googleUser.picture || null, now, now, existingUser.id).run();
+        user = { ...existingUser, google_sub: googleUser.sub, avatar_url: existingUser.avatar_url || googleUser.picture || null };
+      } else {
+        user = {
+          id: crypto.randomUUID(),
+          email,
+          name: googleUser.name?.trim() || email.split('@')[0],
+          avatar_url: googleUser.picture || null,
+          google_sub: googleUser.sub,
+          created_at: now,
+          updated_at: now,
+          uploaded_at: now,
+        };
+        await c.env.DB.prepare(`
+          INSERT INTO users (id, email, name, password_hash, avatar_url, google_sub, created_at, updated_at, uploaded_at)
+          VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?)
+        `).bind(user.id, user.email, user.name, user.avatar_url, user.google_sub, now, now, now).run();
+      }
+    }
+
+    const safeUser = { ...user };
+    delete safeUser.password_hash;
+    delete safeUser.google_sub;
+    const token = await createSessionToken(String(user.id), c.env.JWT_SECRET);
+    return c.json({ user: safeUser, token, message: 'Login Google berhasil' });
+  } catch (error) {
+    console.error(JSON.stringify({
+      message: 'Google sign-in failed',
+      error: error instanceof Error ? error.message : String(error),
+    }));
+    return c.json({ error: 'Login Google tidak valid atau sudah kedaluwarsa' }, 401);
+  }
 });
 
 export default auth;

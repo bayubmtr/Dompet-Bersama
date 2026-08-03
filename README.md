@@ -116,6 +116,9 @@ GitHub Actions menjalankan lint, type-check, unit test Android, Android lint, da
 Tambahkan repository variable berikut melalui **Settings → Secrets and variables → Actions → Variables**:
 
 - `VITE_API_URL` — URL publik backend, misalnya `https://dompet-api.bayubmtr.my.id`
+- `VITE_GOOGLE_WEB_CLIENT_ID` — OAuth Client ID publik untuk Sign in with Google di web dan Android
+
+Backend membutuhkan secret/variable Worker `GOOGLE_WEB_CLIENT_ID` dengan nilai Client ID yang sama. Sebelum deploy backend pertama kali, jalankan migrasi aditif `npm run be:d1:migrate:google-auth`. Migrasi ini hanya menambah identitas Google dan tidak mengubah login password maupun data user lama.
 
 Nilai `VITE_*` ikut dibundel ke aplikasi frontend dan tidak boleh digunakan untuk menyimpan password, token privat, atau signing key. Workflow akan berhenti jika `VITE_API_URL` belum tersedia.
 

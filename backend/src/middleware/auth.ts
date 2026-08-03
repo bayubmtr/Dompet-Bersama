@@ -2,7 +2,7 @@ import type { Next } from 'hono';
 import { verify } from 'hono/jwt';
 import type { AppContext } from '../types';
 
-const PUBLIC_API_ROUTES = new Set(['/api/auth/login', '/api/auth/register']);
+const PUBLIC_API_ROUTES = new Set(['/api/auth/login', '/api/auth/register', '/api/auth/google']);
 
 export const authMiddleware = async (c: AppContext, next: Next) => {
   const isPublicPreview = c.req.method === 'GET' && c.req.path.startsWith('/api/groups/preview/');

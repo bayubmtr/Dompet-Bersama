@@ -1,8 +1,11 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/appContext.js';
 import { Mail, Lock, User, ArrowRight, ShieldCheck, Eye, EyeOff, Smartphone } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { createGoogleNonce, loadGoogleIdentityServices, signInWithGoogleNative } from '../services/googleAuth.js';
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID;
 
 export default function Auth() {
   const [isLogin, setIsLogin] = useState(true);
@@ -14,6 +17,91 @@ export default function Auth() {
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
   const nameRef = useRef(null);
+  const googleButtonRef = useRef(null);
+
+  const finishLogin = useCallback(async (data, successMessage) => {
+    dispatch({ type: 'SET_USER', payload: { ...data.user, token: data.token } });
+
+    try {
+      const groupsRes = await fetch(`${import.meta.env.VITE_API_URL}/api/groups/my`, {
+        headers: { Authorization: `Bearer ${data.token}` },
+      });
+      if (groupsRes.ok) {
+        const userGroups = await groupsRes.json();
+        if (Array.isArray(userGroups) && userGroups.length > 0) {
+          dispatch({ type: 'MERGE_DATA', payload: { groups: userGroups, currentGroup: userGroups[0].id } });
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch user groups after login:', error);
+    }
+
+    showToast(successMessage || `Selamat datang, ${data.user.name}!`);
+    navigate('/');
+  }, [dispatch, navigate, showToast]);
+
+  const exchangeGoogleCredential = useCallback(async (credential, nonce) => {
+    setLoading(true);
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential, nonce }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Login Google gagal');
+      await finishLogin(data, `Selamat datang, ${data.user.name}!`);
+    } catch (error) {
+      console.error('Google auth error:', error);
+      showToast(error.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [finishLogin, showToast]);
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform() || !GOOGLE_CLIENT_ID || !googleButtonRef.current) return undefined;
+    let active = true;
+    const nonce = createGoogleNonce();
+
+    loadGoogleIdentityServices().then((google) => {
+      if (!active || !googleButtonRef.current) return;
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: ({ credential }) => exchangeGoogleCredential(credential, nonce),
+        nonce,
+        auto_select: false,
+      });
+      google.accounts.id.renderButton(googleButtonRef.current, {
+        type: 'standard',
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'pill',
+        width: Math.min(336, googleButtonRef.current.clientWidth || 336),
+      });
+    }).catch((error) => {
+      console.error('Google Identity Services failed to load:', error);
+    });
+
+    return () => { active = false; };
+  }, [exchangeGoogleCredential]);
+
+  const handleNativeGoogleLogin = async () => {
+    if (!GOOGLE_CLIENT_ID || loading) return;
+    const nonce = createGoogleNonce();
+    setLoading(true);
+    try {
+      const result = await signInWithGoogleNative(GOOGLE_CLIENT_ID, nonce);
+      await exchangeGoogleCredential(result.credential, nonce);
+    } catch (error) {
+      if (error?.code !== 'SIGN_IN_CANCELLED') {
+        console.error('Native Google auth error:', error);
+        showToast(error?.message || 'Login Google gagal', 'error');
+      }
+      setLoading(false);
+    }
+  };
 
   // Fix Autofill: Sync refs to state
   useEffect(() => {
@@ -64,28 +152,7 @@ export default function Auth() {
         throw new Error(data.error || 'Gagal terhubung ke server');
       }
 
-      // Simpan user & token ke state & localStorage
-      dispatch({ type: 'SET_USER', payload: { ...data.user, token: data.token } });
-      
-      // TARIK DATA GRUP (PENTING!) agar tidak disuruh buat grup baru terus
-      try {
-          const groupsRes = await fetch(`${import.meta.env.VITE_API_URL}/api/groups/my`, {
-            headers: { 
-              'Authorization': `Bearer ${data.token}`
-            }
-        });
-        if (groupsRes.ok) {
-          const userGroups = await groupsRes.json();
-          if (userGroups && userGroups.length > 0) {
-            dispatch({ type: 'MERGE_DATA', payload: { groups: userGroups, currentGroup: userGroups[0].id } });
-          }
-        }
-      } catch (e) {
-        console.error('Failed to fetch user groups after login:', e);
-      }
-      
-      showToast(isLogin ? `Selamat datang kembali, ${data.user.name}!` : 'Akun Anda berhasil dibuat!');
-      navigate('/');
+      await finishLogin(data, isLogin ? `Selamat datang kembali, ${data.user.name}!` : 'Akun Anda berhasil dibuat!');
     } catch (err) {
       console.error('Auth error:', err);
       showToast(err.message, 'error');
@@ -177,6 +244,20 @@ export default function Auth() {
           </button>
         </form>
 
+        <div className="google-auth-section">
+          <div className="divider"><span>ATAU</span></div>
+          {GOOGLE_CLIENT_ID ? (
+            Capacitor.isNativePlatform() ? (
+              <button type="button" className="google-native-button" onClick={handleNativeGoogleLogin} disabled={loading}>
+                <span className="google-g" aria-hidden="true">G</span>
+                Lanjutkan dengan Google
+              </button>
+            ) : <div ref={googleButtonRef} className="google-button-container" aria-label="Lanjutkan dengan Google" />
+          ) : (
+            <p className="google-config-note">Login Google sedang disiapkan.</p>
+          )}
+        </div>
+
         <div className="auth-footer">
           <p>
             {isLogin ? 'Belum punya akun?' : 'Sudah punya akun?'}
@@ -188,7 +269,6 @@ export default function Auth() {
 
         {!Capacitor.isNativePlatform() && (
           <div className="auth-download-section">
-            <div className="divider"><span>ATAU</span></div>
             <a href="/dompet-bersama.apk" download="dompet-bersama.apk" className="btn btn-secondary btn-block download-btn">
               <Smartphone size={18} />
               Download App Android
@@ -300,6 +380,31 @@ export default function Auth() {
         .auth-download-section {
           margin-top: 16px;
         }
+        .google-auth-section {
+          margin-top: 20px;
+        }
+        .google-button-container {
+          min-height: 44px;
+          display: flex;
+          justify-content: center;
+        }
+        .google-native-button {
+          width: 100%;
+          min-height: 44px;
+          border: 1px solid #747775;
+          border-radius: 22px;
+          background: #fff;
+          color: #1f1f1f;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          font: 500 14px/20px Roboto, Arial, sans-serif;
+          cursor: pointer;
+        }
+        .google-native-button:disabled { opacity: .6; cursor: wait; }
+        .google-g { color: #4285f4; font-size: 20px; font-weight: 800; }
+        .google-config-note { text-align: center; color: var(--text-muted); font-size: .8rem; }
         .divider {
           display: flex;
           align-items: center;
