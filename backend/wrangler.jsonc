@@ -7,6 +7,12 @@
   "vars": {
     "GOOGLE_WEB_CLIENT_ID": "452490538540-ea3tqmq2e26e8o83j7k6r55svg3d31b3.apps.googleusercontent.com"
   },
+  "routes": [
+    {
+      "pattern": "dompet-api.bayubmtr.my.id",
+      "custom_domain": true
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
