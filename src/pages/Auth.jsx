@@ -7,6 +7,22 @@ import { createGoogleNonce, loadGoogleIdentityServices, signInWithGoogleNative }
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID;
 
+async function readApiResponse(response) {
+  const rawBody = await response.text();
+  try {
+    return JSON.parse(rawBody);
+  } catch {
+    console.error('Invalid API response', {
+      status: response.status,
+      contentType: response.headers.get('content-type'),
+      bodyLength: rawBody.length,
+    });
+    throw new Error(response.status === 404
+      ? 'Layanan login belum tersedia. Silakan coba beberapa saat lagi.'
+      : 'Server mengirim respons yang tidak valid. Silakan coba lagi.');
+  }
+}
+
 export default function Auth() {
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -48,7 +64,7 @@ export default function Auth() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ credential, nonce }),
       });
-      const data = await response.json();
+      const data = await readApiResponse(response);
       if (!response.ok) throw new Error(data.error || 'Login Google gagal');
       await finishLogin(data, `Selamat datang, ${data.user.name}!`);
     } catch (error) {
@@ -146,7 +162,7 @@ export default function Auth() {
         })
       });
 
-      const data = await res.json();
+      const data = await readApiResponse(res);
 
       if (!res.ok) {
         throw new Error(data.error || 'Gagal terhubung ke server');
