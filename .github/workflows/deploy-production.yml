@@ -125,6 +125,17 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
+      - name: Validate Worker session secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          SECRETS_JSON="$(npx wrangler secret list --config backend/wrangler.jsonc --format json)"
+          if ! jq -e 'any(.[]; .name == "JWT_SECRET")' <<< "$SECRETS_JSON" > /dev/null; then
+            echo "JWT_SECRET is missing from the production Worker" >&2
+            exit 1
+          fi
+
       - name: Apply Google Auth database migration when needed
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
