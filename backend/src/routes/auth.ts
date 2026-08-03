@@ -141,7 +141,13 @@ function parseGoogleLogin(body: unknown): { credential: string; nonce: string } 
 }
 
 async function createSessionToken(userId: string, secret: string): Promise<string> {
+  if (!secret || secret.length < 32) throw new Error('Session signing secret is not configured');
   return sign({ userId, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7 }, secret, 'HS256');
+}
+
+function sessionConfigurationError(secret: string | undefined): { error: string; code: string } | null {
+  if (secret && secret.length >= 32) return null;
+  return { error: 'Layanan sesi belum dikonfigurasi. Silakan coba lagi nanti.', code: 'SESSION_NOT_CONFIGURED' };
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -215,6 +221,9 @@ function parseCredentials(body: unknown): { email: string; password: string; nam
 }
 
 auth.post('/register', async (c) => {
+  const sessionError = sessionConfigurationError(c.env.JWT_SECRET);
+  if (sessionError) return c.json(sessionError, 503);
+
   const credentials = parseCredentials(await c.req.json().catch(() => null));
   if (!credentials?.email || credentials.password.length < 6) {
     return c.json({ error: 'Email valid dan password minimal 6 karakter wajib diisi' }, 400);
@@ -242,6 +251,9 @@ auth.post('/register', async (c) => {
 });
 
 auth.post('/login', async (c) => {
+  const sessionError = sessionConfigurationError(c.env.JWT_SECRET);
+  if (sessionError) return c.json(sessionError, 503);
+
   const credentials = parseCredentials(await c.req.json().catch(() => null));
   if (!credentials?.email || !credentials.password) return c.json({ error: 'Email dan password wajib diisi' }, 400);
 
@@ -263,6 +275,9 @@ auth.post('/login', async (c) => {
 });
 
 auth.post('/google', async (c) => {
+  const sessionError = sessionConfigurationError(c.env.JWT_SECRET);
+  if (sessionError) return c.json(sessionError, 503);
+
   const input = parseGoogleLogin(await c.req.json().catch(() => null));
   if (!input?.credential || !input.nonce) return c.json({ error: 'Kredensial Google tidak lengkap' }, 400);
   if (!c.env.GOOGLE_WEB_CLIENT_ID) return c.json({ error: 'Login Google belum dikonfigurasi' }, 503);
