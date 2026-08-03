@@ -1,0 +1,15 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Clean Indigo Background (Matching Android Splash) -->
+  <rect width="512" height="512" rx="128" fill="#4F46E5"/>
+  
+  <!-- White Paper/Card Background (Glassmorphism look) -->
+  <rect x="120" y="200" width="272" height="180" rx="24" fill="white" fill-opacity="0.2"/>
+  
+  <!-- Money Bag Icon (Centered & Bold) -->
+  <path d="M256 160C200 160 170 200 170 280C170 340 200 380 256 380C312 380 342 340 342 280C342 200 312 160 256 160Z" fill="#FACC15"/>
+  <path d="M256 160L220 110H292L256 160Z" fill="#EAB308"/>
+  <rect x="220" y="150" width="72" height="16" rx="8" fill="#CA8A04"/>
+  
+  <!-- Dollar Sign -->
+  <path d="M256 220V320M235 240H277C277 240 290 240 290 255C290 270 277 270 277 270H235C235 270 222 270 222 285C222 300 235 300 235 300H277" stroke="#1E1B4B" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

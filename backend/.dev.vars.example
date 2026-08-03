@@ -1,0 +1,3 @@
+# Salin menjadi backend/.dev.vars untuk development lokal.
+# Di production, set dengan: npx wrangler secret put JWT_SECRET --config backend/wrangler.jsonc
+JWT_SECRET="ganti-dengan-secret-acak-minimal-32-byte"

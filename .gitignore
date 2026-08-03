@@ -1,0 +1,62 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Local environment and Worker secrets. VITE_* values are bundled into the
+# client, so .env.production is intentionally limited to public configuration.
+.env
+.env.*
+!.env.example
+!.env.production
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Local Cloudflare/Wrangler state and local databases
+.wrangler/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.bak
+*.dump
+*backup*.sql
+
+# Credentials and signing material
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+google-services.json
+service-account*.json
+credentials*.json
+
+# Release binaries are produced by GitHub Actions and injected into dist.
+public/*.apk
+public/*.aab
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

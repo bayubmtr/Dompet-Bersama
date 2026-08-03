@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Dompet Bersama</string>
+    <string name="title_activity_main">Dompet Bersama</string>
+    <string name="package_name">id.my.bayubmtr.dompet</string>
+    <string name="custom_url_scheme">id.my.bayubmtr.dompet</string>
+</resources>

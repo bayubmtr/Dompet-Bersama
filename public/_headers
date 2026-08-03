@@ -1,0 +1,8 @@
+/dompet-bersama.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="dompet-bersama.apk"
+  Cache-Control: no-cache, no-store, must-revalidate
+  X-Content-Type-Options: nosniff
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
