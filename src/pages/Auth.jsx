@@ -65,7 +65,10 @@ export default function Auth() {
         body: JSON.stringify({ credential, nonce }),
       });
       const data = await readApiResponse(response);
-      if (!response.ok) throw new Error(data.error || 'Login Google gagal');
+      if (!response.ok) {
+        const errorCode = typeof data.code === 'string' ? ` (${data.code})` : '';
+        throw new Error(`${data.error || 'Login Google gagal'}${errorCode}`);
+      }
       await finishLogin(data, `Selamat datang, ${data.user.name}!`);
     } catch (error) {
       console.error('Google auth error:', error);

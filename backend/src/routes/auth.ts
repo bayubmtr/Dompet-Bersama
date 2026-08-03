@@ -20,6 +20,29 @@ interface GoogleIdTokenPayload {
   sub: string;
 }
 
+type GoogleTokenErrorCode =
+  | 'GOOGLE_TOKEN_MALFORMED'
+  | 'GOOGLE_TOKEN_UNSUPPORTED'
+  | 'GOOGLE_KEYS_UNAVAILABLE'
+  | 'GOOGLE_SIGNING_KEY_UNKNOWN'
+  | 'GOOGLE_SIGNATURE_INVALID'
+  | 'GOOGLE_AUDIENCE_MISMATCH'
+  | 'GOOGLE_ISSUER_INVALID'
+  | 'GOOGLE_TOKEN_EXPIRED'
+  | 'GOOGLE_EMAIL_UNVERIFIED'
+  | 'GOOGLE_NONCE_MISMATCH';
+
+class GoogleTokenError extends Error {
+  constructor(
+    readonly code: GoogleTokenErrorCode,
+    message: string,
+    readonly status: 401 | 503 = 401,
+  ) {
+    super(message);
+    this.name = 'GoogleTokenError';
+  }
+}
+
 function decodeBase64Url(value: string): Uint8Array {
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
   const padding = '='.repeat((4 - (normalized.length % 4)) % 4);
@@ -32,16 +55,40 @@ function decodeJwtPart<T>(value: string): T {
 
 async function verifyGoogleIdToken(idToken: string, expectedAudience: string, expectedNonce: string): Promise<GoogleIdTokenPayload> {
   const parts = idToken.split('.');
-  if (parts.length !== 3) throw new Error('Malformed Google ID token');
+  if (parts.length !== 3) {
+    throw new GoogleTokenError('GOOGLE_TOKEN_MALFORMED', 'Token Google tidak valid. Silakan ulangi login.');
+  }
 
-  const header = decodeJwtPart<{ alg?: string; kid?: string }>(parts[0]);
-  if (header.alg !== 'RS256' || !header.kid) throw new Error('Unsupported Google ID token');
+  let header: { alg?: string; kid?: string };
+  try {
+    header = decodeJwtPart<{ alg?: string; kid?: string }>(parts[0]);
+  } catch {
+    throw new GoogleTokenError('GOOGLE_TOKEN_MALFORMED', 'Token Google tidak valid. Silakan ulangi login.');
+  }
+  if (header.alg !== 'RS256' || !header.kid) {
+    throw new GoogleTokenError('GOOGLE_TOKEN_UNSUPPORTED', 'Token Google tidak didukung. Silakan ulangi login.');
+  }
 
-  const response = await fetch(GOOGLE_JWKS_URL, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error('Unable to load Google signing keys');
-  const jwks = await response.json<{ keys?: Array<JsonWebKey & { kid?: string }> }>();
+  let response: Response;
+  try {
+    response = await fetch(GOOGLE_JWKS_URL, { headers: { Accept: 'application/json' } });
+  } catch {
+    throw new GoogleTokenError('GOOGLE_KEYS_UNAVAILABLE', 'Google sementara tidak dapat dihubungi. Silakan coba lagi.', 503);
+  }
+  if (!response.ok) {
+    throw new GoogleTokenError('GOOGLE_KEYS_UNAVAILABLE', 'Google sementara tidak dapat dihubungi. Silakan coba lagi.', 503);
+  }
+
+  let jwks: { keys?: Array<JsonWebKey & { kid?: string }> };
+  try {
+    jwks = await response.json<{ keys?: Array<JsonWebKey & { kid?: string }> }>();
+  } catch {
+    throw new GoogleTokenError('GOOGLE_KEYS_UNAVAILABLE', 'Google sementara tidak dapat dihubungi. Silakan coba lagi.', 503);
+  }
   const jwk = jwks.keys?.find((key) => key.kid === header.kid && key.kty === 'RSA');
-  if (!jwk) throw new Error('Unknown Google signing key');
+  if (!jwk) {
+    throw new GoogleTokenError('GOOGLE_SIGNING_KEY_UNKNOWN', 'Kunci token Google belum dikenali. Silakan coba login kembali.');
+  }
 
   const publicKey = await crypto.subtle.importKey(
     'jwk',
@@ -56,16 +103,33 @@ async function verifyGoogleIdToken(idToken: string, expectedAudience: string, ex
     decodeBase64Url(parts[2]),
     new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
   );
-  if (!signatureValid) throw new Error('Invalid Google ID token signature');
+  if (!signatureValid) {
+    throw new GoogleTokenError('GOOGLE_SIGNATURE_INVALID', 'Tanda tangan token Google tidak valid.');
+  }
 
-  const payload = decodeJwtPart<GoogleIdTokenPayload>(parts[1]);
+  let payload: GoogleIdTokenPayload;
+  try {
+    payload = decodeJwtPart<GoogleIdTokenPayload>(parts[1]);
+  } catch {
+    throw new GoogleTokenError('GOOGLE_TOKEN_MALFORMED', 'Token Google tidak valid. Silakan ulangi login.');
+  }
   const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   const now = Math.floor(Date.now() / 1000);
-  if (!audiences.includes(expectedAudience)) throw new Error('Invalid Google ID token audience');
-  if (!GOOGLE_ISSUERS.has(payload.iss)) throw new Error('Invalid Google ID token issuer');
-  if (!Number.isFinite(payload.exp) || payload.exp <= now - 30) throw new Error('Expired Google ID token');
-  if (!payload.sub || !payload.email || payload.email_verified !== true) throw new Error('Google account email is not verified');
-  if (!expectedNonce || payload.nonce !== expectedNonce) throw new Error('Invalid Google sign-in nonce');
+  if (!audiences.includes(expectedAudience.trim())) {
+    throw new GoogleTokenError('GOOGLE_AUDIENCE_MISMATCH', 'Konfigurasi Login Google aplikasi tidak cocok.');
+  }
+  if (!GOOGLE_ISSUERS.has(payload.iss)) {
+    throw new GoogleTokenError('GOOGLE_ISSUER_INVALID', 'Penerbit token Google tidak valid.');
+  }
+  if (!Number.isFinite(payload.exp) || payload.exp <= now - 30) {
+    throw new GoogleTokenError('GOOGLE_TOKEN_EXPIRED', 'Sesi Google sudah kedaluwarsa. Silakan login kembali.');
+  }
+  if (!payload.sub || !payload.email || payload.email_verified !== true) {
+    throw new GoogleTokenError('GOOGLE_EMAIL_UNVERIFIED', 'Email akun Google belum terverifikasi.');
+  }
+  if (!expectedNonce || payload.nonce !== expectedNonce) {
+    throw new GoogleTokenError('GOOGLE_NONCE_MISMATCH', 'Sesi Login Google tidak cocok. Silakan ulangi login.');
+  }
   return payload;
 }
 
@@ -203,8 +267,20 @@ auth.post('/google', async (c) => {
   if (!input?.credential || !input.nonce) return c.json({ error: 'Kredensial Google tidak lengkap' }, 400);
   if (!c.env.GOOGLE_WEB_CLIENT_ID) return c.json({ error: 'Login Google belum dikonfigurasi' }, 503);
 
+  let googleUser: GoogleIdTokenPayload;
   try {
-    const googleUser = await verifyGoogleIdToken(input.credential, c.env.GOOGLE_WEB_CLIENT_ID, input.nonce);
+    googleUser = await verifyGoogleIdToken(input.credential, c.env.GOOGLE_WEB_CLIENT_ID, input.nonce);
+  } catch (error) {
+    if (error instanceof GoogleTokenError) {
+      console.warn(JSON.stringify({ message: 'Google token rejected', code: error.code }));
+      return c.json({ error: error.message, code: error.code }, error.status);
+    }
+
+    console.error(JSON.stringify({ message: 'Google token verification failed unexpectedly' }));
+    return c.json({ error: 'Verifikasi Google sedang bermasalah. Silakan coba lagi.', code: 'GOOGLE_VERIFICATION_FAILED' }, 503);
+  }
+
+  try {
     const email = googleUser.email.trim().toLowerCase();
     const now = new Date().toISOString();
 
@@ -255,10 +331,13 @@ auth.post('/google', async (c) => {
     return c.json({ user: safeUser, token, message: 'Login Google berhasil' });
   } catch (error) {
     console.error(JSON.stringify({
-      message: 'Google sign-in failed',
+      message: 'Google account synchronization failed',
       error: error instanceof Error ? error.message : String(error),
     }));
-    return c.json({ error: 'Login Google tidak valid atau sudah kedaluwarsa' }, 401);
+    return c.json({
+      error: 'Akun Google valid, tetapi data akun belum dapat disinkronkan. Silakan coba lagi.',
+      code: 'GOOGLE_ACCOUNT_SYNC_FAILED',
+    }, 500);
   }
 });
 
