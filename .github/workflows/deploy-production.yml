@@ -92,7 +92,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           SCHEMA_JSON="$(npx wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --remote --command "SELECT COUNT(*) AS column_count FROM pragma_table_info('users') WHERE name = 'google_sub'" --json)"
-          COLUMN_COUNT="$(jq -er '.[0].results[0].column_count' <<< "$SCHEMA_JSON")"
+          COLUMN_COUNT="$(jq -er '.. | objects | select(has("column_count")) | .column_count' <<< "$SCHEMA_JSON")"
           if [ "$COLUMN_COUNT" = "0" ]; then
             npx wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --remote --file backend/migrations/003_google_auth.sql --yes
           elif [ "$COLUMN_COUNT" != "1" ]; then
