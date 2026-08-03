@@ -230,8 +230,8 @@ export default function Auth() {
 
           <div className="form-group">
             <label className="form-label">Password</label>
-            <div className="input-with-icon">
-              <Lock size={18} />
+            <div className="input-with-icon password-input">
+              <Lock size={18} aria-hidden="true" />
               <input 
                 ref={passwordRef}
                 name="password"
@@ -247,8 +247,11 @@ export default function Auth() {
                 type="button"
                 className="password-toggle-btn"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                aria-pressed={showPassword}
+                title={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
               </button>
             </div>
           </div>
@@ -345,15 +348,19 @@ export default function Auth() {
         .input-with-icon {
           position: relative;
         }
-        .input-with-icon svg {
+        .input-with-icon > svg {
           position: absolute;
           left: 14px;
           top: 50%;
           transform: translateY(-50%);
           color: var(--text-muted);
+          pointer-events: none;
         }
         .input-with-icon .form-input {
           padding-left: 44px;
+        }
+        .input-with-icon.password-input .form-input {
+          padding-right: 52px;
         }
         .auth-toggle {
           background: none;
@@ -380,21 +387,36 @@ export default function Auth() {
         }
         .password-toggle-btn {
           position: absolute;
-          right: 14px;
-          top: 50%;
-          transform: translateY(-50%);
+          z-index: 1;
+          right: 2px;
+          top: 2px;
+          width: 44px;
+          height: calc(100% - 4px);
           background: none;
           border: none;
+          border-radius: calc(var(--radius-md) - 2px);
           color: var(--text-muted);
           cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
           padding: 0;
-          transition: color 0.2s;
+          transition: color 0.2s, background-color 0.2s;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .password-toggle-btn svg {
+          position: static;
+          transform: none;
+          pointer-events: none;
         }
         .password-toggle-btn:hover {
           color: var(--accent);
+          background: var(--accent-glow);
+        }
+        .password-toggle-btn:focus-visible {
+          color: var(--accent);
+          outline: 2px solid var(--accent);
+          outline-offset: -4px;
         }
         .auth-download-section {
           margin-top: 16px;
