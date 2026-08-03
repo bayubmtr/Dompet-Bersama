@@ -94,6 +94,7 @@ jobs:
           SCHEMA_FILE="$RUNNER_TEMP/dompet-d1-schema.json"
           ERROR_FILE="$RUNNER_TEMP/dompet-d1-schema.error"
           if ! npx wrangler d1 execute dompet-bersama-db --config backend/wrangler.jsonc --remote --command "SELECT COUNT(*) AS column_count FROM pragma_table_info('users') WHERE name = 'google_sub'" --json > "$SCHEMA_FILE" 2> "$ERROR_FILE"; then
+            sed -n '1,120p' "$SCHEMA_FILE" >&2
             sed -n '1,120p' "$ERROR_FILE" >&2
             exit 1
           fi
