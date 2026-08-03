@@ -125,6 +125,15 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
+      - name: Sync Worker session secret
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$JWT_SECRET"
+          printf '%s' "$JWT_SECRET" | npx wrangler secret put JWT_SECRET --config backend/wrangler.jsonc
+
       - name: Validate Worker session secret
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
