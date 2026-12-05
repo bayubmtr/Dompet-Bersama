@@ -6,7 +6,7 @@ import {
   Download, Upload, Cloud, CloudOff, Trash2, LogOut, ChevronRight,
   User, Shield, Tag, RefreshCw, CheckCircle2, Clock,
   Pencil, Plus, X, AlertTriangle, Copy, Info,
-  Target, HandCoins, BarChart3, Sparkles, Wallet, Repeat, ReceiptText
+  Target, HandCoins, BarChart3, Sparkles, Wallet, Repeat, ReceiptText, MessageCircle
 } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
 import { useEffect, useState } from 'react';
@@ -642,6 +642,19 @@ export default function Settings() {
           label="Apa yang Baru?"
           sub="Catatan rilis & daftar pembaruan versi terbaru"
           onClick={() => setModal('changelog')}
+        />
+        <SettingRow
+          icon={<MessageCircle size={16} />}
+          iconBg="rgba(16,185,129,0.14)" iconColor="var(--success)"
+          label="Bantuan & Dukungan (WhatsApp)"
+          sub="Hubungi +62 813-7000-1274 jika ada kendala"
+          onClick={() => {
+            window.open(
+              'https://wa.me/6281370001274?text=Halo%2C%20saya%20butuh%20bantuan%20terkait%20Dompet%20Bersama.',
+              '_blank',
+              'noopener,noreferrer'
+            );
+          }}
         />
       </SettingsSection>
 

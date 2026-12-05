@@ -433,6 +433,16 @@ export default function Landing() {
               <p className="landing-faq-lead">
                 Ringkasan cara kerja buku kas, saldo bawaan, dan sinkronisasi antar perangkat.
               </p>
+              <div style={{ marginTop: 20 }}>
+                <a
+                  href="https://wa.me/6281370001274?text=Halo%2C%20saya%20butuh%20bantuan%20terkait%20Dompet%20Bersama."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="landing-btn landing-btn-outline"
+                >
+                  Butuh bantuan? Hubungi WhatsApp
+                </a>
+              </div>
             </div>
             <div className="landing-faq-list">
               {FAQ_ITEMS.map((item) => (
@@ -483,6 +493,13 @@ export default function Landing() {
             <a href="#faq">Tanya Jawab</a>
             <Link to="/auth">Masuk</Link>
             <a href="/dompet-bersama.apk" download="dompet-bersama.apk">APK Android</a>
+            <a
+              href="https://wa.me/6281370001274?text=Halo%2C%20saya%20butuh%20bantuan%20terkait%20Dompet%20Bersama."
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Bantuan (WA)
+            </a>
           </div>
         </div>
       </footer>
