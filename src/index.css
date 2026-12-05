@@ -1010,6 +1010,9 @@ input[type="month"].form-input {
   background: var(--lp-ground);
   color: var(--lp-ink);
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   font-family: var(--font);
   line-height: 1.55;
 }
@@ -1018,8 +1021,14 @@ input[type="month"].form-input {
   width: 100%;
   max-width: 1140px;
   margin: 0 auto;
-  padding-left: 24px;
-  padding-right: 24px;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+@media (min-width: 640px) {
+  .landing-container {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
 }
 
 /* Plain top navigation */
@@ -1031,20 +1040,27 @@ input[type="month"].form-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  min-height: 72px;
+  gap: 12px;
+  min-height: 68px;
 }
 .landing-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   font-weight: 800;
-  font-size: 1.05rem;
+  font-size: 1rem;
   letter-spacing: -0.02em;
   color: var(--lp-ink);
 }
+.landing-brand span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .landing-brand img {
   border-radius: 8px;
+  flex-shrink: 0;
 }
 .landing-nav-links {
   display: none;
@@ -1067,7 +1083,13 @@ input[type="month"].form-input {
 .landing-nav-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+@media (max-width: 519px) {
+  .landing-nav-actions .landing-btn-ghost {
+    display: none;
+  }
 }
 
 /* Flat tactile buttons */
@@ -1152,6 +1174,12 @@ input[type="month"].form-input {
   gap: 44px;
   align-items: center;
 }
+.landing-hero-grid > *,
+.landing-split > *,
+.landing-faq-grid > *,
+.landing-steps-grid > * {
+  min-width: 0;
+}
 @media (min-width: 960px) {
   .landing-hero-grid {
     grid-template-columns: 1.02fr 0.98fr;
@@ -1190,7 +1218,14 @@ input[type="month"].form-input {
   background: var(--lp-panel);
   border: 1px solid var(--lp-border);
   border-radius: 14px;
-  padding: 20px;
+  padding: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (min-width: 480px) {
+  .landing-panel {
+    padding: 20px;
+  }
 }
 .landing-panel-top {
   display: flex;
@@ -1212,6 +1247,8 @@ input[type="month"].form-input {
 
 .landing-seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   background: var(--lp-surface);
   padding: 3px;
   border-radius: 8px;
@@ -1250,6 +1287,7 @@ input[type="month"].form-input {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 .landing-reconcile > div.is-closing {
   background: #e2f2ec;
@@ -1259,9 +1297,15 @@ input[type="month"].form-input {
   color: var(--lp-ink-muted);
 }
 .landing-reconcile strong {
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: var(--lp-ink);
+  overflow-wrap: anywhere;
+}
+@media (min-width: 480px) {
+  .landing-reconcile strong {
+    font-size: 0.92rem;
+  }
 }
 .landing-reconcile strong.is-in,
 .landing-tx-amt.is-in,
@@ -1381,7 +1425,9 @@ input[type="month"].form-input {
 /* Report table preview */
 .landing-table-scroll {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .landing-data-table {
   width: 100%;
