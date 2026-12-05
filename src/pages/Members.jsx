@@ -28,7 +28,7 @@ export default function Members() {
 
       {/* Invite Code - Only for Online Groups */}
       {currentGroup?.storage_mode === 'online' ? (
-        <div className="card mb-20 animate-in" style={{ background: 'linear-gradient(135deg, rgba(99,102,241,.1), rgba(139,92,246,.1))', borderColor: 'rgba(99,102,241,.2)' }}>
+        <div className="card mb-20 animate-in" style={{ background: 'rgba(15,157,120,.08)', borderColor: 'rgba(15,157,120,.25)' }}>
           <div className="text-xs text-muted font-semibold mb-8">UNDANG ANGGOTA</div>
           <div className="flex items-center justify-between mb-16">
             <span style={{ fontSize: '1.5rem', fontWeight: 800, letterSpacing: '.1em', color: 'var(--accent)' }}>{currentGroup?.invite_code || 'N/A'}</span>

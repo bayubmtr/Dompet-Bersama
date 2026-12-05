@@ -194,7 +194,7 @@ export default function Onboarding() {
         .choice-card:hover {
           border-color: var(--accent);
           transform: translateY(-2px);
-          box-shadow: 0 12px 30px rgba(99, 102, 241, 0.1);
+          box-shadow: 0 12px 30px rgba(15, 157, 120, 0.12);
         }
         .choice-icon {
           width: 52px;
@@ -205,7 +205,7 @@ export default function Onboarding() {
           justify-content: center;
           flex-shrink: 0;
         }
-        .choice-icon.create { background: rgba(99, 102, 241, 0.1); color: var(--accent); }
+        .choice-icon.create { background: rgba(15, 157, 120, 0.12); color: var(--accent); }
         .choice-icon.join { background: rgba(16, 185, 129, 0.1); color: var(--success); }
         .choice-content { flex: 1; }
         .choice-content h3 { margin: 0 0 4px; font-size: 1.1rem; font-weight: 700; color: var(--text-primary); }

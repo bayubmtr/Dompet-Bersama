@@ -18,7 +18,7 @@ import {
   getInstalledAppInfo,
 } from '../services/appVersion.js';
 
-function SettingRow({ icon, iconBg = 'rgba(99,102,241,0.15)', iconColor = 'var(--accent)', label, sub, right, onClick, danger }) {
+function SettingRow({ icon, iconBg = 'rgba(15,157,120,0.14)', iconColor = 'var(--accent)', label, sub, right, onClick, danger }) {
   return (
     <div
       onClick={onClick}
@@ -268,7 +268,7 @@ export default function Settings() {
           className="card animate-in" 
           style={{ padding: 16, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10 }}
         >
-          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(99,102,241,0.15)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(15,157,120,0.15)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
             <Wallet size={20} />
           </div>
           <div style={{ fontWeight: 700, fontSize: '.9rem' }}>Dompet</div>
@@ -280,7 +280,7 @@ export default function Settings() {
           className="card animate-in" 
           style={{ padding: 16, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10 }}
         >
-          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(139,92,246,0.15)', color: '#a78bfa', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(13,148,136,0.15)', color: '#2dd4bf', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
             <Repeat size={20} />
           </div>
           <div style={{ fontWeight: 700, fontSize: '.9rem' }}>Rutin</div>
@@ -317,8 +317,8 @@ export default function Settings() {
         <div style={{ marginBottom: 28 }}>
           {/* Profile Card */}
           <div style={{
-            background: 'linear-gradient(135deg, rgba(99,102,241,0.12), rgba(139,92,246,0.08))',
-            border: '1px solid rgba(99,102,241,0.2)', borderRadius: 'var(--radius-lg)',
+            background: 'rgba(15,157,120,0.1)',
+            border: '1px solid rgba(15,157,120,0.25)', borderRadius: 'var(--radius-lg)',
             padding: '20px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 16
           }}>
             <div style={{
@@ -396,7 +396,7 @@ export default function Settings() {
           <div style={{ height: 1, background: 'var(--border)', marginLeft: 62 }} />
           <SettingRow
             icon={<User size={16} />}
-            iconBg="rgba(139,92,246,0.15)" iconColor="var(--accent)"
+            iconBg="rgba(15,157,120,0.14)" iconColor="var(--accent)"
             label="Kelola Anggota"
             sub={`${state.members?.filter(m => m.group_id === state.currentGroup && m.is_active && !m.is_deleted)?.length || 0} orang bergabung`}
             onClick={() => navigate('/members')}
@@ -567,7 +567,7 @@ export default function Settings() {
       <SettingsSection title="Data & Backup">
         <SettingRow
           icon={<Download size={16} />}
-          iconBg="rgba(99,102,241,0.12)" iconColor="var(--accent)"
+          iconBg="rgba(15,157,120,0.12)" iconColor="var(--accent)"
           label="Cadangkan Data"
           sub="Unduh seluruh data sebagai file JSON"
           onClick={handleExport}
@@ -611,7 +611,7 @@ export default function Settings() {
       <SettingsSection title="Versi & Pembaruan">
         <SettingRow
           icon={<Sparkles size={16} />}
-          iconBg="rgba(99,102,241,0.15)" iconColor="var(--accent)"
+          iconBg="rgba(15,157,120,0.14)" iconColor="var(--accent)"
           label="Versi Aplikasi"
           sub={`v${installedInfo.version}${installedInfo.build ? ` (Build ${installedInfo.build})` : ''}`}
           right={

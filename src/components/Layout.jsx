@@ -328,7 +328,7 @@ export default function Layout({ children }) {
                     padding: '14px',
                     borderRadius: 16,
                     background: n.read ? 'var(--bg-card)' : 'var(--accent-glow)',
-                    border: `1px solid ${n.read ? 'var(--border)' : 'rgba(99,102,241,0.2)'}`,
+                    border: `1px solid ${n.read ? 'var(--border)' : 'rgba(15,157,120,0.28)'}`,
                     display: 'flex', gap: 12, alignItems: 'flex-start',
                     transition: 'all .2s'
                   }}>

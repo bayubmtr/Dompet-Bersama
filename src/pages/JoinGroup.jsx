@@ -123,7 +123,7 @@ export default function JoinGroup() {
         <div style={{ display: 'flex', justifyContent: 'center' }}>
           <div style={{
             width: 80, height: 80, borderRadius: 24,
-            background: 'rgba(99,102,241,0.1)', color: 'var(--accent)',
+            background: 'rgba(15,157,120,0.12)', color: 'var(--accent)',
             display: 'flex', alignItems: 'center', justifyContent: 'center'
           }}>
             <Users size={44} />
@@ -142,8 +142,8 @@ export default function JoinGroup() {
 
         {/* Group Info Card */}
         <div style={{
-          background: 'rgba(99,102,241,0.06)',
-          border: '1px solid rgba(99,102,241,0.2)',
+          background: 'rgba(15,157,120,0.08)',
+          border: '1px solid rgba(15,157,120,0.25)',
           borderRadius: 16, padding: '16px',
           textAlign: 'center',
         }}>

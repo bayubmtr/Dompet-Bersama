@@ -77,7 +77,7 @@ export const CATEGORY_ICONS = {
 
 export const CATEGORY_COLORS = {
   'Konsumsi': '#ef4444', 'Transportasi': '#3b82f6', 'Tagihan/Listrik': '#f59e0b',
-  'Belanja': '#8b5cf6', 'Pendidikan': '#6366f1', 'Kesehatan': '#10b981',
+  'Belanja': '#d97706', 'Pendidikan': '#0f9d78', 'Kesehatan': '#10b981',
   'Hiburan': '#ec4899', 'Gaji': '#10b981', 'Investasi': '#f59e0b', 'Bonus': '#06b6d4',
   'Lainnya': '#64748b', 'Rumah Tangga': '#d946ef', 'Pakaian': '#f97316', 'Olahraga': '#22d3ee', 'Donasi': '#f43f5e',
 };
@@ -92,7 +92,7 @@ export const getCategoryColor = (name) => {
 };
 
 export const AVATAR_COLORS = [
-  '#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f59e0b',
+  '#0f9d78', '#0284c7', '#e11d48', '#dc2626', '#d97706',
   '#10b981', '#3b82f6', '#14b8a6', '#f97316', '#06b6d4',
 ];
 

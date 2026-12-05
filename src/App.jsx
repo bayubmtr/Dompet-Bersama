@@ -16,6 +16,7 @@ import SplitBills from './pages/SplitBills.jsx';
 import Members from './pages/Members.jsx';
 import Settings from './pages/Settings.jsx';
 import JoinGroup from './pages/JoinGroup.jsx';
+import Landing from './pages/Landing.jsx';
 import Auth from './pages/Auth.jsx';
 import Onboarding from './pages/Onboarding.jsx';
 import { useApp } from './context/appContext.js';
@@ -87,12 +88,13 @@ export default function App() {
   return (
     <>
       <Routes>
+        <Route path="/landing" element={<Landing />} />
         <Route path="/auth" element={<Auth />} />
         <Route path="/join/:code" element={<JoinGroup />} />
         
         <Route path="*" element={
           !isAuthenticated ? (
-            <Navigate to="/auth" replace />
+            location.pathname === '/' ? <Landing /> : <Navigate to="/" replace />
           ) : !hasGroup ? (
             <Onboarding />
           ) : (

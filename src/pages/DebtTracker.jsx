@@ -211,7 +211,7 @@ export default function DebtTracker() {
                     <>
                       <button 
                         className="btn btn-secondary btn-sm flex-1" 
-                        style={{ background: 'rgba(99, 102, 241, 0.05)', color: 'var(--accent)', border: '1px solid rgba(99, 102, 241, 0.1)' }}
+                        style={{ background: 'rgba(15, 157, 120, 0.08)', color: 'var(--accent)', border: '1px solid rgba(15, 157, 120, 0.2)' }}
                         onClick={() => { setPayId(debt.id); setRecordTx(true); }}
                       >
                         <CheckCircle size={16} /> Cicil / Lunas

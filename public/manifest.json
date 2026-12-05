@@ -4,8 +4,8 @@
   "description": "Aplikasi pengelolaan keuangan keluarga & grup bersama",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0a0f",
-  "theme_color": "#6366f1",
+  "background_color": "#0b0f0e",
+  "theme_color": "#0d7a5f",
   "orientation": "portrait",
   "icons": [
     {

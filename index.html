@@ -2,42 +2,126 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Dompet Bersama — Aplikasi Buku Kas &amp; Keuangan Keluarga, Tim, dan Grup</title>
+    <meta name="description" content="Kelola buku kas, laporan keuangan per bulan &amp; rentang tanggal, multi-dompet, patungan (split bill), anggaran, dan tabungan bersama keluarga atau tim. Gratis, bisa offline &amp; sinkron cloud di Web dan Android." />
+    <meta name="keywords" content="aplikasi keuangan keluarga, buku kas bersama, dompet bersama, aplikasi patungan split bill, pencatat pengeluaran grup, laporan keuangan bulanan, manajemen keuangan tim, aplikasi kas organisasi" />
+    <meta name="author" content="Dompet Bersama" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://dompet.bayubmtr.my.id/" />
+
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#0a0a0f" />
+    <link rel="apple-touch-icon" href="/logo.svg" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0f1715" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="Dompet Bersama - Aplikasi pengelolaan keuangan grup & partner. Kelola pemasukan, pengeluaran, anggaran, dan tabungan secara kolaboratif." />
-    <link rel="manifest" href="/manifest.json" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Dompet Bersama" />
+    <meta property="og:title" content="Dompet Bersama — Satu Buku Kas untuk Keluarga, Tim, dan Grup" />
+    <meta property="og:description" content="Catat pemasukan &amp; pengeluaran bersama, cek saldo bawaan periode, bagi tagihan patungan, dan pantau multi-dompet dari Web maupun Android." />
+    <meta property="og:url" content="https://dompet.bayubmtr.my.id/" />
+    <meta property="og:image" content="https://dompet.bayubmtr.my.id/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Pratinjau buku kas kolaboratif Dompet Bersama" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Dompet Bersama — Aplikasi Buku Kas &amp; Keuangan Kolaboratif" />
+    <meta name="twitter:description" content="Laporan keuangan lengkap per bulan &amp; periode, multi-dompet, patungan split bill, anggaran, dan sinkronisasi cloud." />
+    <meta name="twitter:image" content="https://dompet.bayubmtr.my.id/og-image.png" />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-    <title>Dompet Bersama — Kelola Keuangan Grup & Partner</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "Dompet Bersama",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Web, Android",
+            "inLanguage": "id-ID",
+            "url": "https://dompet.bayubmtr.my.id/",
+            "downloadUrl": "https://dompet.bayubmtr.my.id/dompet-bersama.apk",
+            "image": "https://dompet.bayubmtr.my.id/og-image.png",
+            "description": "Aplikasi pencatatan keuangan dan buku kas kolaboratif untuk keluarga, pasangan, tim proyek, dan komunitas. Dilengkapi laporan arus kas dengan saldo bawaan, multi-dompet, patungan split bill, anggaran bulanan, target tabungan, dan transaksi rutin.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "IDR"
+            },
+            "featureList": [
+              "Buku kas kolaboratif multi-anggota",
+              "Laporan keuangan per bulan dan rentang tanggal dengan saldo bawaan",
+              "Multi-dompet (Tunai, Bank, E-Wallet) dan transfer antar dompet",
+              "Patungan (Split Bill) otomatis per anggota",
+              "Anggaran kategori dengan salin bulan lalu dan notifikasi 80%/100%",
+              "Transaksi rutin berkala dan pencatatan hutang piutang",
+              "Ekspor laporan CSV, PDF, dan ringkasan WhatsApp"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Apakah Dompet Bersama gratis digunakan?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ya, seluruh fitur Dompet Bersama termasuk mode offline lokal, sinkronisasi cloud multi-anggota, laporan keuangan, patungan, dan aplikasi Android tersedia gratis."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Apakah bisa dipakai tanpa internet?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Bisa. Anda dapat membuat grup lokal yang tersimpan penuh di perangkat, atau grup online yang tetap bisa mencatat saat offline dan otomatis tersinkron ketika koneksi kembali."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Bagaimana perhitungan sisa saldo dari bulan sebelumnya?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Laporan Keuangan memisahkan pemasukan dan pengeluaran periode aktif dengan Saldo Awal bawaan dari akumulasi periode sebelumnya, sehingga Anda melihat performa bulan berjalan sekaligus Saldo Akhir kas yang akurat."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Apakah transfer antar rekening dihitung sebagai pengeluaran?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Tidak. Transfer antar dompet seperti pindah dana dari Bank ke E-Wallet atau tarik tunai hanya memperbarui saldo masing-masing dompet tanpa mengacaukan total pemasukan dan pengeluaran."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Bagaimana cara mengundang pasangan atau tim ke grup?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Buat grup dalam mode Online, lalu bagikan kode undangan 6 huruf atau tautan WhatsApp dari menu Anggota. Anggota baru cukup masuk dan bergabung dengan satu klik."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <!-- Web Splash Screen -->
-    <div id="app-splash" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #4F46E5, #7C3AED); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; transition: opacity 0.5s ease-out;">
-      <img src="/logo.svg" style="width: 120px; height: 120px; border-radius: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); margin-bottom: 24px; animation: pulse 2s infinite ease-in-out;" alt="Logo" />
-      <div style="color: white; font-family: 'Inter', sans-serif; font-weight: 700; font-size: 1.5rem; letter-spacing: -0.02em;">Dompet Bersama</div>
-      <style>
-        @keyframes pulse {
-          0%, 100% { transform: scale(1); opacity: 1; }
-          50% { transform: scale(1.05); opacity: 0.8; }
-        }
-      </style>
-    </div>
-
     <div id="root"></div>
     <div id="modal-root"></div>
     <script type="module" src="/src/main.jsx"></script>
-    <script>
-      window.addEventListener('load', () => {
-        const splash = document.getElementById('app-splash');
-        setTimeout(() => {
-          splash.style.opacity = '0';
-          setTimeout(() => splash.remove(), 500);
-        }, 1000);
-      });
-    </script>
   </body>
 </html>

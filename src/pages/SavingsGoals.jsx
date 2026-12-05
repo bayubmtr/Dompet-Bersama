@@ -38,7 +38,7 @@ export default function SavingsGoals() {
     const numericTarget = parseFloat(form.target_amount);
     if (!form.name.trim() || !form.target_amount) { showToast('Lengkapi nama dan target', 'error'); return; }
     if (Number.isNaN(numericTarget) || numericTarget <= 0) { showToast('Target tabungan harus lebih dari Rp 0', 'error'); return; }
-    const payload = { group_id: state.currentGroup, ...form, target_amount: numericTarget, color: editGoal?.color || '#6366f1' };
+    const payload = { group_id: state.currentGroup, ...form, target_amount: numericTarget, color: editGoal?.color || '#0f9d78' };
     if (editGoal) {
       dispatch({ type: 'UPDATE_GOAL', payload: { ...payload, id: editGoal.id } });
       showToast('Target tabungan diperbarui');
@@ -108,7 +108,7 @@ export default function SavingsGoals() {
           return (
             <div key={goal.id} className="goal-card animate-in">
               <div className="goal-header">
-                <div className="goal-icon" style={{ background: `${goal.color || '#6366f1'}20` }}>{goal.icon}</div>
+                <div className="goal-icon" style={{ background: `${goal.color || '#0f9d78'}20` }}>{goal.icon}</div>
                 <div className="goal-info" style={{ flex: 1 }}>
                   <h4>{goal.name}</h4>
                   <p>{goal.description}</p>

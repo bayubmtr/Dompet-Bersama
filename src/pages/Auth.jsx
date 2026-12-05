@@ -299,7 +299,7 @@ export default function Auth() {
               className="btn btn-secondary btn-block"
               onClick={handleDemoLogin}
               disabled={loading}
-              style={{ borderColor: 'rgba(99, 102, 241, 0.35)' }}
+              style={{ borderColor: 'rgba(15, 157, 120, 0.35)' }}
             >
               <Sparkles size={16} style={{ color: 'var(--accent)' }} />
               Coba Mode Demo (Data Simulasi)
