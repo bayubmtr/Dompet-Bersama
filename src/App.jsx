@@ -10,6 +10,9 @@ import Budget from './pages/Budget.jsx';
 import SavingsGoals from './pages/SavingsGoals.jsx';
 import DebtTracker from './pages/DebtTracker.jsx';
 import Reports from './pages/Reports.jsx';
+import Wallets from './pages/Wallets.jsx';
+import Recurring from './pages/Recurring.jsx';
+import SplitBills from './pages/SplitBills.jsx';
 import Members from './pages/Members.jsx';
 import Settings from './pages/Settings.jsx';
 import JoinGroup from './pages/JoinGroup.jsx';
@@ -101,6 +104,9 @@ export default function App() {
                 <Route path="/goals" element={<SavingsGoals />} />
                 <Route path="/debts" element={<DebtTracker />} />
                 <Route path="/reports" element={<Reports />} />
+                <Route path="/wallets" element={<Wallets />} />
+                <Route path="/recurring" element={<Recurring />} />
+                <Route path="/split-bills" element={<SplitBills />} />
                 <Route path="/members" element={<Members />} />
                 <Route path="/settings" element={<Settings />} />
               </Routes>

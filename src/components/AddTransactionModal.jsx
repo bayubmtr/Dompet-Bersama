@@ -2,20 +2,22 @@ import { useState, useRef } from 'react';
 import { useApp } from '../context/appContext.js';
 import Modal from './Modal.jsx';
 import CurrencyInput from './CurrencyInput.jsx';
-import { Camera, Loader2, Trash2 } from 'lucide-react';
+import { Camera, Loader2 } from 'lucide-react';
+import { getTodayDate } from '../utils/helpers.js';
 import Tesseract from 'tesseract.js';
 
 export default function AddTransactionModal({ isOpen, onClose }) {
-  const { groupCategories, state, dispatch, showToast } = useApp();
+  const { groupCategories, groupWallets, state, dispatch, showToast } = useApp();
   const [isScanning, setIsScanning] = useState(false);
   const fileInputRef = useRef(null);
 
   const [form, setForm] = useState({ 
     type: 'expense', 
     category_id: '', 
+    wallet_id: '',
     amount: '', 
     description: '', 
-    date: new Date().toISOString().split('T')[0] 
+    date: getTodayDate() 
   });
 
   const handleScanReceipt = async (e) => {
@@ -43,14 +45,17 @@ export default function AddTransactionModal({ isOpen, onClose }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const numericAmount = parseFloat(form.amount);
     if (!form.amount || !form.category_id || !form.date) { showToast('Lengkapi semua field', 'error'); return; }
+    if (Number.isNaN(numericAmount) || numericAmount <= 0) { showToast('Nominal harus lebih dari Rp 0', 'error'); return; }
     dispatch({ 
       type: 'ADD_TRANSACTION', 
       payload: {
         group_id: state.currentGroup, 
         user_id: state.currentUser, 
         category_id: form.category_id,
-        amount: parseFloat(form.amount), 
+        wallet_id: form.wallet_id || groupWallets[0]?.id || null,
+        amount: numericAmount, 
         type: form.type, 
         description: form.description, 
         date: form.date,
@@ -58,7 +63,7 @@ export default function AddTransactionModal({ isOpen, onClose }) {
     });
     showToast('Transaksi ditambahkan');
     onClose();
-    setForm({ type: 'expense', category_id: '', amount: '', description: '', date: new Date().toISOString().split('T')[0] });
+    setForm({ type: 'expense', category_id: '', wallet_id: '', amount: '', description: '', date: getTodayDate() });
   };
 
   const expenseCats = groupCategories.filter(c => c.type === 'expense');
@@ -107,6 +112,21 @@ export default function AddTransactionModal({ isOpen, onClose }) {
           <label className="form-label">Tanggal</label>
           <input className="form-input" type="date" value={form.date} onChange={e => setForm({...form, date: e.target.value})} />
         </div>
+
+        {groupWallets.length > 0 && (
+          <div className="form-group">
+            <label className="form-label">Dompet / Sumber Dana</label>
+            <select
+              className="form-input"
+              value={form.wallet_id || groupWallets[0]?.id || ''}
+              onChange={e => setForm({ ...form, wallet_id: e.target.value })}
+            >
+              {groupWallets.map(w => (
+                <option key={w.id} value={w.id}>{w.icon} {w.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <button type="submit" className="btn btn-primary btn-block mt-20" disabled={isScanning}>
           {isScanning ? 'Memproses...' : 'Tambah Transaksi'}

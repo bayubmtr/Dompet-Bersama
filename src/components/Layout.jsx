@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/appContext.js';
 import { getInitials, getAvatarColor } from '../utils/helpers.js';
-import { LayoutDashboard, ArrowLeftRight, PiggyBank, Target, Users, BarChart3, Bell, Settings, HandCoins, X, ChevronDown, Plus, Check, Cloud, CloudOff, RefreshCw } from 'lucide-react';
+import { LayoutDashboard, ArrowLeftRight, PiggyBank, Target, Users, BarChart3, Bell, Settings, HandCoins, ChevronDown, Plus, Check, Cloud, CloudOff, RefreshCw, Wallet, Repeat, ReceiptText } from 'lucide-react';
 import Modal from './Modal.jsx';
 import PullToRefresh from './PullToRefresh.jsx';
 
@@ -22,8 +22,11 @@ const sidebarItems = [
   { to: '/transactions', icon: ArrowLeftRight, label: 'Transaksi' },
   { to: '/budget', icon: PiggyBank, label: 'Anggaran' },
   { section: 'KEUANGAN' },
+  { to: '/wallets', icon: Wallet, label: 'Dompet' },
   { to: '/goals', icon: Target, label: 'Tabungan' },
   { to: '/debts', icon: HandCoins, label: 'Hutang/Piutang' },
+  { to: '/recurring', icon: Repeat, label: 'Rutin' },
+  { to: '/split-bills', icon: ReceiptText, label: 'Patungan' },
   { to: '/reports', icon: BarChart3, label: 'Laporan' },
   { section: 'LAINNYA' },
   { to: '/members', icon: Users, label: 'Anggota' },
@@ -65,6 +68,9 @@ export default function Layout({ children }) {
     if (p === '/budget') return 'Anggaran';
     if (p === '/goals') return 'Tabungan';
     if (p === '/debts') return 'Hutang/Piutang';
+    if (p === '/wallets') return 'Dompet';
+    if (p === '/recurring') return 'Transaksi Rutin';
+    if (p === '/split-bills') return 'Patungan';
     if (p === '/reports') return 'Laporan';
     if (p === '/members') return 'Anggota';
     if (p === '/settings') return 'Pengaturan';
@@ -308,8 +314,10 @@ export default function Layout({ children }) {
                   : n.title?.includes('Sync') ? '🔄'
                   : '🔔';
                 const timeAgo = (() => {
-                  if (!n.createdAt) return '';
-                  const diff = Date.now() - new Date(n.createdAt).getTime();
+                  const ts = n.createdAt || n.created_at;
+                  if (!ts) return '';
+                  const diff = Date.now() - new Date(ts).getTime();
+                  if (Number.isNaN(diff) || diff < 0) return '';
                   if (diff < 60_000) return 'Baru saja';
                   if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} menit lalu`;
                   if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} jam lalu`;

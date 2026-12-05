@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { useApp } from '../context/appContext.js';
 import Modal from '../components/Modal.jsx';
 import CurrencyInput from '../components/CurrencyInput.jsx';
-import { formatCurrency, formatDate } from '../utils/helpers.js';
+import { formatCurrency, formatDate, getTodayDate } from '../utils/helpers.js';
 import { Plus, Trash2, PlusCircle, Pencil } from 'lucide-react';
 
 export default function SavingsGoals() {
-  const { groupGoals, dispatch, showToast, state } = useApp();
+  const { groupGoals, groupWallets, groupCategories, dispatch, showToast, state } = useApp();
   const [showModal, setShowModal] = useState(false);
   const [editGoal, setEditGoal] = useState(null);
   const [showAddFund, setShowAddFund] = useState(null);
   const [form, setForm] = useState({ name: '', description: '', icon: '🎯', target_amount: '', deadline: '' });
   const [fundAmount, setFundAmount] = useState('');
+  const [recordTx, setRecordTx] = useState(true);
 
   const GOAL_ICONS = ['🎯', '✈️', '🏠', '🚗', '💻', '📱', '🎓', '💍', '🛡️', '🎮', '👶', '🏥'];
 
@@ -34,8 +35,10 @@ export default function SavingsGoals() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.name || !form.target_amount) { showToast('Lengkapi nama dan target', 'error'); return; }
-    const payload = { group_id: state.currentGroup, ...form, target_amount: parseFloat(form.target_amount), color: editGoal?.color || '#6366f1' };
+    const numericTarget = parseFloat(form.target_amount);
+    if (!form.name.trim() || !form.target_amount) { showToast('Lengkapi nama dan target', 'error'); return; }
+    if (Number.isNaN(numericTarget) || numericTarget <= 0) { showToast('Target tabungan harus lebih dari Rp 0', 'error'); return; }
+    const payload = { group_id: state.currentGroup, ...form, target_amount: numericTarget, color: editGoal?.color || '#6366f1' };
     if (editGoal) {
       dispatch({ type: 'UPDATE_GOAL', payload: { ...payload, id: editGoal.id } });
       showToast('Target tabungan diperbarui');
@@ -46,10 +49,30 @@ export default function SavingsGoals() {
     setShowModal(false);
   };
 
-  const handleAddFund = (goalId) => {
-    if (!fundAmount || parseFloat(fundAmount) <= 0) return;
-    dispatch({ type: 'ADD_TO_GOAL', payload: { goalId, amount: parseFloat(fundAmount) } });
-    showToast('Dana ditambahkan');
+  const handleAddFund = (goal) => {
+    const numericFund = parseFloat(fundAmount);
+    if (!fundAmount || Number.isNaN(numericFund) || numericFund <= 0) {
+      showToast('Masukkan nominal dana yang valid', 'error');
+      return;
+    }
+    dispatch({ type: 'ADD_TO_GOAL', payload: { goalId: goal.id, amount: numericFund } });
+    if (recordTx) {
+      const defaultCat = groupCategories.find((c) => c.type === 'expense');
+      dispatch({
+        type: 'ADD_TRANSACTION',
+        payload: {
+          group_id: state.currentGroup,
+          user_id: state.currentUser,
+          category_id: defaultCat?.id || null,
+          wallet_id: groupWallets[0]?.id || null,
+          amount: numericFund,
+          type: 'expense',
+          description: `Setor Tabungan: ${goal.name}`,
+          date: getTodayDate(),
+        },
+      });
+    }
+    showToast(recordTx ? 'Dana ditambahkan & dicatat ke kas' : 'Dana ditambahkan');
     setFundAmount(''); setShowAddFund(null);
   };
 
@@ -80,7 +103,8 @@ export default function SavingsGoals() {
         <div className="empty-state"><h3>Belum ada target tabungan</h3><p>Buat target tabungan untuk keluarga</p><button className="btn btn-primary" onClick={openAdd}>Buat Target</button></div>
       ) : (
         groupGoals.map(goal => {
-          const pct = Math.round((goal.current_amount / goal.target_amount) * 100);
+          const pct = goal.target_amount > 0 ? Math.round((goal.current_amount / goal.target_amount) * 100) : 0;
+          const remaining = Math.max(0, (goal.target_amount || 0) - (goal.current_amount || 0));
           return (
             <div key={goal.id} className="goal-card animate-in">
               <div className="goal-header">
@@ -96,20 +120,28 @@ export default function SavingsGoals() {
                 <span className="target">/ {formatCurrency(goal.target_amount)}</span>
               </div>
               <div className="goal-bar"><div className="goal-bar-fill" style={{ width: `${Math.min(pct, 100)}%` }} /></div>
-              <div className="flex items-center justify-between mt-8">
-                <span className="text-xs text-muted">{pct}% tercapai</span>
+              <div className="flex items-center justify-between mt-8" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <span className="text-xs text-muted">
+                  {pct}% tercapai{!goal.is_completed && remaining > 0 ? ` · Kurang ${formatCurrency(remaining)}` : ''}
+                </span>
                 {goal.deadline && <span className="text-xs text-muted">Deadline: {formatDate(goal.deadline)}</span>}
               </div>
               <div className="flex gap-8 mt-16">
                 {!goal.is_completed && (
                   showAddFund === goal.id ? (
-                    <>
-                      <CurrencyInput value={fundAmount} onChange={setFundAmount} style={{ flex: 1 }} />
-                      <button className="btn btn-primary btn-sm" onClick={() => handleAddFund(goal.id)}>Simpan</button>
-                      <button className="btn btn-secondary btn-sm" onClick={() => setShowAddFund(null)}>Batal</button>
-                    </>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+                      <div className="flex gap-8 w-full">
+                        <CurrencyInput value={fundAmount} onChange={setFundAmount} style={{ flex: 1 }} />
+                        <button className="btn btn-primary btn-sm" onClick={() => handleAddFund(goal)}>Simpan</button>
+                        <button className="btn btn-secondary btn-sm" onClick={() => setShowAddFund(null)}>Batal</button>
+                      </div>
+                      <label className="flex items-center gap-8 text-xs text-muted" style={{ cursor: 'pointer' }}>
+                        <input type="checkbox" checked={recordTx} onChange={e => setRecordTx(e.target.checked)} />
+                        Catat sebagai transaksi pengeluaran kas
+                      </label>
+                    </div>
                   ) : (
-                    <button className="btn btn-primary btn-sm btn-block" onClick={() => setShowAddFund(goal.id)}><PlusCircle size={14}/> Tambah Dana</button>
+                    <button className="btn btn-primary btn-sm btn-block" onClick={() => { setShowAddFund(goal.id); setRecordTx(true); }}><PlusCircle size={14}/> Tambah Dana</button>
                   )
                 )}
                 {showAddFund !== goal.id && <button className="btn btn-secondary btn-sm" onClick={() => openEdit(goal)} aria-label={`Edit ${goal.name}`}><Pencil size={14}/></button>}
@@ -124,8 +156,6 @@ export default function SavingsGoals() {
           );
         })
       )}
-
-      <button className="fab" onClick={openAdd}><Plus size={24}/></button>
 
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={editGoal ? 'Edit Target Tabungan' : 'Target Tabungan Baru'}>
         <form onSubmit={handleSubmit}>

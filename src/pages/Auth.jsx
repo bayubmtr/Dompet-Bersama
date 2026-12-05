@@ -1,9 +1,10 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/appContext.js';
-import { Mail, Lock, User, ArrowRight, ShieldCheck, Eye, EyeOff, Smartphone } from 'lucide-react';
+import { Mail, Lock, User, ArrowRight, ShieldCheck, Eye, EyeOff, Smartphone, Sparkles } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { createGoogleNonce, loadGoogleIdentityServices, signInWithGoogleNative } from '../services/googleAuth.js';
+import { createDemoData } from '../data/demoData.js';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID;
 
@@ -53,6 +54,12 @@ export default function Auth() {
     }
 
     showToast(successMessage || `Selamat datang, ${data.user.name}!`);
+    const pendingInvite = localStorage.getItem('pending_invite_code');
+    if (pendingInvite) {
+      localStorage.removeItem('pending_invite_code');
+      navigate(`/join/${pendingInvite}`, { replace: true });
+      return;
+    }
     navigate('/');
   }, [dispatch, navigate, showToast]);
 
@@ -180,6 +187,13 @@ export default function Auth() {
     }
   };
 
+  const handleDemoLogin = () => {
+    const demoState = createDemoData();
+    dispatch({ type: 'MERGE_DATA', payload: demoState });
+    showToast('Mode demo aktif dengan data simulasi 6 bulan');
+    navigate('/reports');
+  };
+
   return (
     <div className="auth-container">
       <div className="auth-card animate-in">
@@ -278,6 +292,22 @@ export default function Auth() {
           ) : (
             <p className="google-config-note">Login Google sedang disiapkan.</p>
           )}
+
+          <div style={{ marginTop: 14 }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-block"
+              onClick={handleDemoLogin}
+              disabled={loading}
+              style={{ borderColor: 'rgba(99, 102, 241, 0.35)' }}
+            >
+              <Sparkles size={16} style={{ color: 'var(--accent)' }} />
+              Coba Mode Demo (Data Simulasi)
+            </button>
+            <p className="google-config-note" style={{ marginTop: 6, fontSize: '.72rem' }}>
+              Tanpa login · data lokal 6 bulan siap cek
+            </p>
+          </div>
         </div>
 
         <div className="auth-footer">

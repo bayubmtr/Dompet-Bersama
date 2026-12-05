@@ -1,0 +1,14 @@
+{
+  "version": "1.3.0",
+  "build": 2026120602,
+  "minSupportedVersion": "1.0.0",
+  "releasedAt": "2026-12-05T19:48:25.623Z",
+  "updateType": "auto",
+  "forceUpdate": false,
+  "title": "Dompet Bersama v1.3.0",
+  "changelog": [
+    "Multi-dompet & transfer antar akun",
+    "Transaksi rutin berulang & patungan (split bill)",
+    "Salin anggaran bulan lalu, sinkronisasi kas tabungan/hutang, share WA/PDF laporan, & reminder jatuh tempo"
+  ]
+}

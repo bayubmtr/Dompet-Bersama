@@ -1,8 +1,66 @@
 import { useReducer, useEffect, useCallback, useRef, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { loadData, saveData } from '../utils/storage.js';
-import { generateId, generateInviteCode, getCurrentMonth } from '../utils/helpers.js';
+import { generateId, generateInviteCode, getCurrentMonth, getTodayDate } from '../utils/helpers.js';
 import { AppContext, SYSTEM_CATEGORIES } from './appContext.js';
+
+const advanceRecurringDate = (dateStr, frequency) => {
+  const base = typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateStr) ? dateStr.slice(0, 10) : getTodayDate();
+  const [y, m, d] = base.split('-').map(Number);
+  if (frequency === 'weekly') {
+    const next = new Date(y, m - 1, d + 7);
+    return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+  }
+  const targetFirst = new Date(y, m, 1);
+  const daysInTargetMonth = new Date(targetFirst.getFullYear(), targetFirst.getMonth() + 1, 0).getDate();
+  const clampedDay = Math.min(d, daysInTargetMonth);
+  const next = new Date(targetFirst.getFullYear(), targetFirst.getMonth(), clampedDay);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+};
+
+const checkBudgetAlert = (state, tx) => {
+  if (tx.type !== 'expense' || !tx.category_id || !tx.date) return state.notifications || [];
+  const month = tx.date.substring(0, 7);
+  const budget = state.budgets?.find(
+    b => b.category_id === tx.category_id && b.month === month && b.group_id === tx.group_id && !b.is_deleted
+  );
+  if (!budget || !budget.amount || budget.amount <= 0) return state.notifications || [];
+
+  const catExpenses = (state.transactions || [])
+    .filter(t => t.group_id === tx.group_id && t.category_id === tx.category_id && t.date?.startsWith(month) && t.type === 'expense' && !t.is_deleted)
+    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+  const prevExpenses = catExpenses - (Number(tx.amount) || 0);
+  const cat = SYSTEM_CATEGORIES.find(c => c.id === tx.category_id)
+    || state.categories?.find(c => c.id === tx.category_id);
+  const catName = cat?.name || 'terpilih';
+
+  let notif = null;
+  if (catExpenses >= budget.amount && prevExpenses < budget.amount) {
+    notif = {
+      id: `n_b_${generateId()}`,
+      title: '🚨 Anggaran Melebihi Batas',
+      message: `Pengeluaran kategori "${catName}" telah mencapai/melebihi batas anggaran bulan ini.`,
+      read: false,
+      createdAt: new Date().toISOString(),
+    };
+  } else if (catExpenses >= budget.amount * 0.8 && prevExpenses < budget.amount * 0.8) {
+    notif = {
+      id: `n_b_${generateId()}`,
+      title: '⚠️ Anggaran Hampir Habis',
+      message: `Pengeluaran kategori "${catName}" sudah mencapai 80% dari anggaran bulan ini.`,
+      read: false,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  if (!notif) return state.notifications || [];
+  const isDuplicate = (state.notifications || []).some(
+    n => n.message === notif.message && Date.now() - new Date(n.createdAt || n.created_at || 0).getTime() < 300_000
+  );
+  if (isDuplicate) return state.notifications || [];
+  return [notif, ...(state.notifications || [])].slice(0, 50);
+};
 
 const loadSyncTimestamps = () => {
   try {
@@ -21,6 +79,9 @@ const initialState = {
   budgets: [],
   savingsGoals: [],
   debtRecords: [],
+  wallets: [],
+  recurringTransactions: [],
+  splitBills: [],
   users: [],
   notifications: [],
   syncQueue: [],
@@ -155,24 +216,7 @@ function reducer(state, action) {
     case 'ADD_TRANSACTION': {
       const tx = { ...action.payload, id: generateId(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), group_id: state.currentGroup };
       const newState = { ...state, transactions: [tx, ...state.transactions], syncQueue: addToQueue('transactions', tx) };
-
-      if (tx.type === 'expense') {
-        const month = tx.date.substring(0, 7);
-        const budget = state.budgets?.find(b => b.category_id === tx.category_id && b.month === month && b.group_id === state.currentGroup);
-        if (budget && !budget.is_deleted) {
-          const catExpenses = newState.transactions
-            .filter(t => t.group_id === state.currentGroup && t.category_id === tx.category_id && t.date.startsWith(month) && t.type === 'expense' && !t.is_deleted)
-            .reduce((sum, t) => sum + t.amount, 0);
-          
-          if (catExpenses >= budget.amount && (catExpenses - tx.amount) < budget.amount) {
-            const notif = { id: `n_b_${generateId()}`, title: '⚠️ Peringatan Anggaran', message: `Pengeluaran Anda telah mencapai/melebihi batas anggaran untuk kategori ini.`, read: false, createdAt: new Date().toISOString() };
-            const isDuplicate = newState.notifications?.some(n => n.message === notif.message && Date.now() - new Date(n.createdAt).getTime() < 300_000);
-            if (!isDuplicate) {
-              newState.notifications = [notif, ...(newState.notifications || [])].slice(0, 50);
-            }
-          }
-        }
-      }
+      newState.notifications = checkBudgetAlert(newState, tx);
       return newState;
     }
 
@@ -297,11 +341,34 @@ function reducer(state, action) {
     }
 
     case 'UPDATE_MEMBER': {
-      const updatedMembers = (state.members || []).map(m => m.id === action.payload.id ? action.payload : m);
-      let newState = { ...state, members: updatedMembers, syncQueue: addToQueue('members', action.payload) };
+      const target = action.payload;
+      const nowIso = new Date().toISOString();
+      let nextQueue = addToQueue('members', target, target.group_id);
+      const updatedMembers = (state.members || []).map(m => {
+        if (m.id === target.id) return target;
+        if (
+          target.role === 'owner' &&
+          m.group_id === target.group_id &&
+          m.role === 'owner' &&
+          m.is_active &&
+          !m.is_deleted
+        ) {
+          const demoted = { ...m, role: 'admin', updated_at: nowIso };
+          const group = state.groups.find(g => g.id === demoted.group_id);
+          if (group?.storage_mode === 'online') {
+            nextQueue = [
+              ...nextQueue.filter(q => !(q.type === 'members' && q.data?.id === demoted.id)),
+              { id: generateId(), type: 'members', data: demoted, group_id: group.id, timestamp: nowIso },
+            ];
+          }
+          return demoted;
+        }
+        return m;
+      });
+      let newState = { ...state, members: updatedMembers, syncQueue: nextQueue };
       
-      if (action.payload.user_id === state.currentUser && (action.payload.is_deleted || !action.payload.is_active)) {
-        return reducer(newState, { type: 'PURGE_GROUP', payload: action.payload.group_id });
+      if (target.user_id === state.currentUser && (target.is_deleted || !target.is_active)) {
+        return reducer(newState, { type: 'PURGE_GROUP', payload: target.group_id });
       }
       return newState;
     }
@@ -317,6 +384,9 @@ function reducer(state, action) {
         budgets: (state.budgets || []).filter(b => b.group_id !== gId),
         savingsGoals: (state.savingsGoals || []).filter(g => g.group_id !== gId),
         debtRecords: (state.debtRecords || []).filter(d => d.group_id !== gId),
+        wallets: (state.wallets || []).filter(w => w.group_id !== gId),
+        recurringTransactions: (state.recurringTransactions || []).filter(r => r.group_id !== gId),
+        splitBills: (state.splitBills || []).filter(sb => sb.group_id !== gId),
         categories: (state.categories || []).filter(c => c.group_id !== gId),
         members: (state.members || []).filter(m => m.group_id !== gId),
         groups: (state.groups || []).filter(g => g.id !== gId),
@@ -382,6 +452,147 @@ function reducer(state, action) {
       return { ...state, debtRecords: state.debtRecords.map(d => d.id === action.payload ? deletedDebt : d), syncQueue: addToQueue('debts', deletedDebt) };
     }
 
+    case 'ADD_WALLET': {
+      const wallet = {
+        ...action.payload,
+        id: generateId(),
+        group_id: state.currentGroup,
+        initial_balance: Number(action.payload.initial_balance) || 0,
+        is_deleted: false,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      return { ...state, wallets: [...(state.wallets || []), wallet] };
+    }
+
+    case 'UPDATE_WALLET': {
+      const existing = (state.wallets || []).find(w => w.id === action.payload.id);
+      if (!existing) return state;
+      const updated = {
+        ...existing,
+        ...action.payload,
+        initial_balance: Number(action.payload.initial_balance ?? existing.initial_balance) || 0,
+        updated_at: new Date().toISOString(),
+      };
+      return {
+        ...state,
+        wallets: (state.wallets || []).map(w => w.id === updated.id ? updated : w),
+      };
+    }
+
+    case 'DELETE_WALLET': {
+      return {
+        ...state,
+        wallets: (state.wallets || []).map(w => w.id === action.payload ? { ...w, is_deleted: true, updated_at: new Date().toISOString() } : w),
+      };
+    }
+
+    case 'ADD_RECURRING': {
+      const item = {
+        ...action.payload,
+        id: generateId(),
+        group_id: state.currentGroup,
+        user_id: action.payload.user_id || state.currentUser,
+        amount: Number(action.payload.amount) || 0,
+        is_active: action.payload.is_active !== false,
+        is_deleted: false,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      return { ...state, recurringTransactions: [item, ...(state.recurringTransactions || [])] };
+    }
+
+    case 'UPDATE_RECURRING': {
+      return {
+        ...state,
+        recurringTransactions: (state.recurringTransactions || []).map(r =>
+          r.id === action.payload.id ? { ...r, ...action.payload, updated_at: new Date().toISOString() } : r
+        ),
+      };
+    }
+
+    case 'DELETE_RECURRING': {
+      return {
+        ...state,
+        recurringTransactions: (state.recurringTransactions || []).map(r =>
+          r.id === action.payload ? { ...r, is_deleted: true, updated_at: new Date().toISOString() } : r
+        ),
+      };
+    }
+
+    case 'RUN_RECURRING': {
+      const item = (state.recurringTransactions || []).find(r => r.id === action.payload);
+      if (!item || item.is_deleted) return state;
+      const runDate = item.next_run_date && item.next_run_date <= getTodayDate() ? item.next_run_date : getTodayDate();
+      const tx = {
+        id: generateId(),
+        group_id: item.group_id,
+        user_id: item.user_id || state.currentUser,
+        category_id: item.category_id,
+        wallet_id: item.wallet_id || null,
+        amount: Number(item.amount) || 0,
+        type: item.type,
+        description: item.description,
+        date: runDate,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      const nextDate = advanceRecurringDate(runDate, item.frequency || 'monthly');
+      const updatedRecurring = (state.recurringTransactions || []).map(r =>
+        r.id === item.id ? { ...r, last_run_date: runDate, next_run_date: nextDate, updated_at: new Date().toISOString() } : r
+      );
+      const nextState = {
+        ...state,
+        transactions: [tx, ...(state.transactions || [])],
+        recurringTransactions: updatedRecurring,
+        syncQueue: addToQueue('transactions', tx, item.group_id),
+      };
+      nextState.notifications = checkBudgetAlert(nextState, tx);
+      return nextState;
+    }
+
+    case 'ADD_SPLIT_BILL': {
+      const bill = {
+        ...action.payload,
+        id: generateId(),
+        group_id: state.currentGroup,
+        status: action.payload.participants?.every(p => p.paid) ? 'settled' : 'open',
+        is_deleted: false,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      return { ...state, splitBills: [bill, ...(state.splitBills || [])] };
+    }
+
+    case 'TOGGLE_SPLIT_PARTICIPANT': {
+      const { billId, userId } = action.payload;
+      return {
+        ...state,
+        splitBills: (state.splitBills || []).map(sb => {
+          if (sb.id !== billId) return sb;
+          const participants = (sb.participants || []).map(p =>
+            p.user_id === userId ? { ...p, paid: !p.paid } : p
+          );
+          const allPaid = participants.length > 0 && participants.every(p => p.paid);
+          return {
+            ...sb,
+            participants,
+            status: allPaid ? 'settled' : 'open',
+            updated_at: new Date().toISOString(),
+          };
+        }),
+      };
+    }
+
+    case 'DELETE_SPLIT_BILL': {
+      return {
+        ...state,
+        splitBills: (state.splitBills || []).map(sb =>
+          sb.id === action.payload ? { ...sb, is_deleted: true, updated_at: new Date().toISOString() } : sb
+        ),
+      };
+    }
+
     case 'MERGE_SERVER_DATA': {
       const pendingIds = new Set(state.syncQueue.map(q => q.data?.id));
       const merge = (serverArr = [], localArr = [], key = 'id') => {
@@ -408,7 +619,10 @@ function reducer(state, action) {
 
     case 'ADD_NOTIFICATION': {
       const notif = { ...action.payload, id: action.payload.id || `n_${generateId()}`, read: false, createdAt: new Date().toISOString() };
-      const isDuplicate = state.notifications.some(n => n.message === notif.message && Date.now() - new Date(n.createdAt).getTime() < 300_000);
+      const isDuplicate = state.notifications.some(n =>
+        n.id === notif.id ||
+        (n.message === notif.message && Date.now() - new Date(n.createdAt || n.created_at || 0).getTime() < 300_000)
+      );
       if (isDuplicate) return state;
       return { ...state, notifications: [notif, ...state.notifications].slice(0, 50) };
     }
@@ -662,20 +876,97 @@ export function AppProvider({ children }) {
 
   const groupBudgets = state.budgets?.filter(b => b.group_id === state.currentGroup && !b.is_deleted) || [];
   const groupGoals = state.savingsGoals?.filter(g => g.group_id === state.currentGroup && !g.is_deleted) || [];
-  const groupDebts = state.debtRecords?.filter(d => d.group_id === state.currentGroup && !d.is_deleted) || [];
+  const groupDebts = useMemo(
+    () => (state.debtRecords || []).filter(d => d.group_id === state.currentGroup && !d.is_deleted),
+    [state.debtRecords, state.currentGroup]
+  );
+  const groupWallets = useMemo(
+    () => (state.wallets || []).filter(w => w.group_id === state.currentGroup && !w.is_deleted),
+    [state.wallets, state.currentGroup]
+  );
+  const groupRecurring = useMemo(
+    () => (state.recurringTransactions || []).filter(r => r.group_id === state.currentGroup && !r.is_deleted),
+    [state.recurringTransactions, state.currentGroup]
+  );
   const groupSplitBills = (state.splitBills || []).filter(sb => sb.group_id === state.currentGroup && !sb.is_deleted);
-  
+
+  const walletBalances = useMemo(() => {
+    const map = {};
+    for (const w of groupWallets) {
+      map[w.id] = Number(w.initial_balance) || 0;
+    }
+    for (const t of groupTransactions) {
+      const amt = Number(t.amount) || 0;
+      if (t.type === 'income' && t.wallet_id && map[t.wallet_id] !== undefined) {
+        map[t.wallet_id] += amt;
+      } else if (t.type === 'expense' && t.wallet_id && map[t.wallet_id] !== undefined) {
+        map[t.wallet_id] -= amt;
+      } else if (t.type === 'transfer') {
+        if (t.wallet_id && map[t.wallet_id] !== undefined) map[t.wallet_id] -= amt;
+        if (t.to_wallet_id && map[t.to_wallet_id] !== undefined) map[t.to_wallet_id] += amt;
+      }
+    }
+    return map;
+  }, [groupWallets, groupTransactions]);
+
+  // Reminder otomatis satu kali per grup untuk hutang jatuh tempo (<= 3 hari) & transaksi rutin jatuh tempo
+  const reminderCheckedRef = useRef(new Set());
+  useEffect(() => {
+    if (!state.initialized || !state.currentGroup) return;
+    const today = getTodayDate();
+    const checkKey = `${state.currentGroup}:${today}`;
+    if (reminderCheckedRef.current.has(checkKey)) return;
+    reminderCheckedRef.current.add(checkKey);
+
+    const [ty, tm, td] = today.split('-').map(Number);
+    const soonDate = new Date(ty, tm - 1, td + 3);
+    const soonKey = `${soonDate.getFullYear()}-${String(soonDate.getMonth() + 1).padStart(2, '0')}-${String(soonDate.getDate()).padStart(2, '0')}`;
+
+    groupDebts
+      .filter(d => d.status !== 'settled' && d.due_date && d.due_date <= soonKey)
+      .forEach(d => {
+        const overdue = d.due_date < today;
+        dispatch({
+          type: 'ADD_NOTIFICATION',
+          payload: {
+            id: `rem_debt_${d.id}_${today}`,
+            title: overdue ? '⏰ Hutang/Piutang Lewat Tempo' : '📅 Jatuh Tempo Mendekat',
+            message: `${d.type === 'owe' ? 'Hutang ke' : 'Piutang dari'} ${d.person_name} jatuh tempo pada ${d.due_date}.`,
+          },
+        });
+      });
+
+    groupRecurring
+      .filter(r => r.is_active !== false && r.next_run_date && r.next_run_date <= today)
+      .forEach(r => {
+        dispatch({
+          type: 'ADD_NOTIFICATION',
+          payload: {
+            id: `rem_rec_${r.id}_${r.next_run_date}`,
+            title: '🔁 Transaksi Rutin Jatuh Tempo',
+            message: `"${r.description}" siap dicatat di menu Rutin.`,
+          },
+        });
+      });
+  }, [state.initialized, state.currentGroup, groupDebts, groupRecurring]);
+
   const month = getCurrentMonth();
   const monthTransactions = groupTransactions.filter(t => t.date?.startsWith(month));
   const totalIncome = monthTransactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
   const totalExpense = monthTransactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
   const balance = totalIncome - totalExpense;
+  const cumulativeBalance = groupTransactions.reduce((s, t) => {
+    if (t.type === 'income') return s + (Number(t.amount) || 0);
+    if (t.type === 'expense') return s - (Number(t.amount) || 0);
+    return s;
+  }, 0);
 
   const value = {
     state, dispatch, showToast, refresh: syncFromServer,
     currentGroup, currentUser, groupMembers, groupCategories,
-    groupTransactions, groupBudgets, groupGoals, groupDebts, groupSplitBills,
-    monthTransactions, totalIncome, totalExpense, balance,
+    groupTransactions, groupBudgets, groupGoals, groupDebts,
+    groupWallets, walletBalances, groupRecurring, groupSplitBills,
+    monthTransactions, totalIncome, totalExpense, balance, cumulativeBalance,
     syncStatus: state.syncStatus,
     lastSyncTime: state.syncTimestamps[state.currentGroup] || null,
     queueSize: state.syncQueue?.length || 0,

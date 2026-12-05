@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/appContext.js';
-import { formatCurrency, formatDateShort, getCurrentMonth, formatMonth, CATEGORY_COLORS, getCategoryColor } from '../utils/helpers.js';
-import { TrendingUp, TrendingDown, Wallet, PiggyBank, ArrowRight, Check, RefreshCw } from 'lucide-react';
-import { Doughnut, Bar } from 'react-chartjs-2';
+import { formatCurrency, formatDateShort, getCurrentMonth, formatMonth, getCategoryColor } from '../utils/helpers.js';
+import { TrendingUp, TrendingDown, Wallet, PiggyBank, ArrowRight, Check, RefreshCw, BarChart3 } from 'lucide-react';
+import { Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement } from 'chart.js';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement);
 
 export default function Dashboard() {
-  const { groupTransactions, groupCategories, groupGoals, monthTransactions, totalIncome, totalExpense, balance, state, storageMode, syncStatus } = useApp();
+  const { groupTransactions, groupCategories, groupMembers, groupGoals, monthTransactions, totalIncome, totalExpense, balance, cumulativeBalance, state, storageMode, syncStatus } = useApp();
   const navigate = useNavigate();
   const month = getCurrentMonth();
 
@@ -67,15 +67,28 @@ export default function Dashboard() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <div>
+      <div className="flex justify-between gap-12 mb-4" style={{ alignItems: 'flex-start' }}>
+        <div style={{ minWidth: 0 }}>
           <div className="page-title">Ringkasan Keuangan</div>
           <div className="page-subtitle">{formatMonth(month)}</div>
         </div>
         {storageMode === 'online' && (
-          <div className={`badge ${syncStatus === 'synced' ? 'badge-success' : 'badge-info'} animate-pulse`} style={{ fontSize: '.65rem', padding: '4px 10px', gap: 4 }}>
-            {syncStatus === 'synced' ? <Check size={12}/> : <RefreshCw size={12} className="animate-spin" />}
-            {syncStatus === 'synced' ? 'CLOUD SYNCED' : 'SYNCING...'}
+          <div
+            className={`badge ${syncStatus === 'synced' ? 'badge-success' : 'badge-info animate-pulse'}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              fontSize: '.65rem',
+              lineHeight: 1,
+              padding: '5px 10px',
+              marginTop: 4,
+            }}
+          >
+            {syncStatus === 'synced' ? <Check size={12} /> : <RefreshCw size={12} className="animate-spin" />}
+            <span>{syncStatus === 'synced' ? 'CLOUD SYNC' : 'SYNCING...'}</span>
           </div>
         )}
       </div>
@@ -83,12 +96,15 @@ export default function Dashboard() {
       {/* Stat Cards */}
       <div className="stats-grid">
         <div className="stat-card balance animate-in">
-          <div className="stat-label">Saldo</div>
-          <div className="stat-value" style={{ 
-            color: balance >= 0 ? 'var(--success)' : 'var(--danger)',
+          <div className="stat-label">Saldo Kas</div>
+          <div className="stat-value tabular-nums" style={{ 
+            color: cumulativeBalance >= 0 ? 'var(--success)' : 'var(--danger)',
             fontSize: '0.95rem',
             fontWeight: 700
-          }}>{formatCurrency(balance)}</div>
+          }}>{formatCurrency(cumulativeBalance)}</div>
+          <div className="text-xs text-muted tabular-nums" style={{ marginTop: 4 }}>
+            Bulan ini: {balance >= 0 ? '+' : '-'}{formatCurrency(Math.abs(balance))}
+          </div>
         </div>
         
         <div className="stat-card income animate-in">
@@ -141,18 +157,22 @@ export default function Dashboard() {
       </div>
 
       {/* Quick Actions */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 20 }}>
-        <button className="card animate-in" onClick={() => navigate('/budget')} style={{ border: '1px solid var(--border)', cursor: 'pointer', textAlign: 'center', padding: 14, color: 'var(--text-primary)' }}>
-          <PiggyBank size={24} style={{ color: 'var(--accent)', marginBottom: 6 }} />
-          <div style={{ fontSize: '.78rem', fontWeight: 600, color: 'var(--text-primary)' }}>Anggaran</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 20 }}>
+        <button className="card animate-in" onClick={() => navigate('/budget')} style={{ border: '1px solid var(--border)', cursor: 'pointer', textAlign: 'center', padding: '12px 6px', color: 'var(--text-primary)' }}>
+          <PiggyBank size={22} style={{ color: 'var(--accent)', margin: '0 auto 6px' }} />
+          <div style={{ fontSize: '.74rem', fontWeight: 600, color: 'var(--text-primary)' }}>Anggaran</div>
         </button>
-        <button className="card animate-in" onClick={() => navigate('/goals')} style={{ border: '1px solid var(--border)', cursor: 'pointer', textAlign: 'center', padding: 14, color: 'var(--text-primary)' }}>
-          <Wallet size={24} style={{ color: 'var(--success)', marginBottom: 6 }} />
-          <div style={{ fontSize: '.78rem', fontWeight: 600, color: 'var(--text-primary)' }}>Tabungan</div>
+        <button className="card animate-in" onClick={() => navigate('/goals')} style={{ border: '1px solid var(--border)', cursor: 'pointer', textAlign: 'center', padding: '12px 6px', color: 'var(--text-primary)' }}>
+          <Wallet size={22} style={{ color: 'var(--success)', margin: '0 auto 6px' }} />
+          <div style={{ fontSize: '.74rem', fontWeight: 600, color: 'var(--text-primary)' }}>Tabungan</div>
         </button>
-        <button className="card animate-in" onClick={() => navigate('/debts')} style={{ border: '1px solid var(--border)', cursor: 'pointer', textAlign: 'center', padding: 14, color: 'var(--text-primary)' }}>
-          <span style={{ fontSize: '1.4rem', display: 'block', marginBottom: 4 }}>🤝</span>
-          <div style={{ fontSize: '.78rem', fontWeight: 600, color: 'var(--text-primary)' }}>Hutang</div>
+        <button className="card animate-in" onClick={() => navigate('/debts')} style={{ border: '1px solid var(--border)', cursor: 'pointer', textAlign: 'center', padding: '12px 6px', color: 'var(--text-primary)' }}>
+          <span style={{ fontSize: '1.3rem', lineHeight: '22px', display: 'block', marginBottom: 6 }}>🤝</span>
+          <div style={{ fontSize: '.74rem', fontWeight: 600, color: 'var(--text-primary)' }}>Hutang</div>
+        </button>
+        <button className="card animate-in" onClick={() => navigate('/reports')} style={{ border: '1px solid var(--border)', cursor: 'pointer', textAlign: 'center', padding: '12px 6px', color: 'var(--text-primary)' }}>
+          <BarChart3 size={22} style={{ color: 'var(--info)', margin: '0 auto 6px' }} />
+          <div style={{ fontSize: '.74rem', fontWeight: 600, color: 'var(--text-primary)' }}>Laporan</div>
         </button>
       </div>
 
@@ -164,7 +184,7 @@ export default function Dashboard() {
             <span className="section-link" onClick={() => navigate('/goals')}>Lihat Semua <ArrowRight size={14} style={{ verticalAlign: 'middle' }} /></span>
           </div>
           {groupGoals.slice(0, 2).map(goal => {
-            const pct = Math.round((goal.current_amount / goal.target_amount) * 100);
+            const pct = goal.target_amount > 0 ? Math.round((goal.current_amount / goal.target_amount) * 100) : 0;
             return (
               <div key={goal.id} className="goal-card animate-in">
                 <div className="goal-header">
@@ -191,13 +211,15 @@ export default function Dashboard() {
       <div className="tx-list">
         {recentTxs.map(tx => {
           const cat = groupCategories.find(c => c.id === tx.category_id);
+          const member = groupMembers.find(m => m.user_id === tx.user_id);
           const user = state.users?.find(u => u.id === tx.user_id);
+          const actorName = member?.nickname || user?.name || 'Anggota';
           return (
-            <div key={tx.id} className="tx-item animate-in">
+            <div key={tx.id} className="tx-item animate-in" onClick={() => navigate('/transactions')}>
               <div className="tx-icon" style={{ background: `${cat?.color || '#64748b'}20` }}>{cat?.icon || '📌'}</div>
               <div className="tx-info">
-                <h4>{tx.description}</h4>
-                <p>{user?.name} · {cat?.name}</p>
+                <h4>{tx.description || cat?.name || 'Transaksi'}</h4>
+                <p>{actorName} · {cat?.name || 'Lainnya'}</p>
               </div>
               <div className="tx-amount">
                 <div className={`amount ${tx.type}`}>{tx.type === 'expense' ? '-' : '+'}{formatCurrency(tx.amount)}</div>

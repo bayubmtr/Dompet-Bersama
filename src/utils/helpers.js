@@ -5,14 +5,34 @@ export const formatCurrency = (amount) => {
   }).format(amount);
 };
 
+const parseSafeDate = (dateStr) => {
+  if (!dateStr) return null;
+  if (dateStr instanceof Date) return Number.isNaN(dateStr.getTime()) ? null : dateStr;
+  if (typeof dateStr !== 'string') return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(dateStr) && !dateStr.includes('T')) {
+    const [y, m, d] = dateStr.slice(0, 10).split('-').map(Number);
+    const local = new Date(y, m - 1, d);
+    return Number.isNaN(local.getTime()) ? null : local;
+  }
+  const parsed = new Date(dateStr);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
 export const formatDate = (dateStr) => {
-  const d = new Date(dateStr);
+  const d = parseSafeDate(dateStr);
+  if (!d) return '-';
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
 export const formatDateShort = (dateStr) => {
-  const d = new Date(dateStr);
+  const d = parseSafeDate(dateStr);
+  if (!d) return '-';
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+};
+
+export const getTodayDate = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 export const formatMonth = (monthStr) => {

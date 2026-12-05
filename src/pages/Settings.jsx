@@ -1,14 +1,22 @@
 import { useApp } from '../context/appContext.js';
 import { getInitials, getAvatarColor } from '../utils/helpers.js';
+import { createDemoData } from '../data/demoData.js';
 import { useNavigate } from 'react-router-dom';
 import {
   Download, Upload, Cloud, CloudOff, Trash2, LogOut, ChevronRight,
   User, Shield, Tag, RefreshCw, CheckCircle2, Clock,
   Pencil, Plus, X, AlertTriangle, Copy, Info,
-  Target, HandCoins, BarChart3
+  Target, HandCoins, BarChart3, Sparkles, Wallet, Repeat, ReceiptText
 } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import {
+  CURRENT_WEB_BUILD,
+  CURRENT_WEB_VERSION,
+  checkForAppUpdate,
+  fetchWebVersionManifest,
+  getInstalledAppInfo,
+} from '../services/appVersion.js';
 
 function SettingRow({ icon, iconBg = 'rgba(99,102,241,0.15)', iconColor = 'var(--accent)', label, sub, right, onClick, danger }) {
   return (
@@ -68,10 +76,47 @@ function SettingsSection({ title, children }) {
 export default function Settings() {
   const { currentUser, currentGroup, isAdmin, currentMember, state, dispatch, showToast, isOnline, lastSyncTime } = useApp();
   const navigate = useNavigate();
-  const [modal, setModal] = useState(null); // 'edit-group' | 'add-category'
+  const [modal, setModal] = useState(null); // 'edit-group' | 'category' | 'changelog'
   const [groupForm, setGroupForm] = useState({ name: '', description: '' });
   const [catForm, setCatForm] = useState({ name: '', icon: '📌', type: 'expense' });
   const [editCategory, setEditCategory] = useState(null);
+  const [installedInfo, setInstalledInfo] = useState({
+    platform: 'web',
+    version: CURRENT_WEB_VERSION,
+    build: CURRENT_WEB_BUILD,
+  });
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateCheckResult, setUpdateCheckResult] = useState(null);
+  const [releaseNotes, setReleaseNotes] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    getInstalledAppInfo().then((info) => {
+      if (active) setInstalledInfo(info);
+    }).catch(() => {});
+    fetchWebVersionManifest().then((manifest) => {
+      if (active && manifest) setReleaseNotes(manifest);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const result = await checkForAppUpdate({ ignoreDismissed: true });
+      setUpdateCheckResult(result);
+      if (result?.hasUpdate) {
+        window.dispatchEvent(new CustomEvent('dompet:open-update', { detail: { ...result, openAsModal: true } }));
+      } else {
+        showToast(`Aplikasi sudah menggunakan versi terbaru (v${installedInfo.version})`);
+      }
+    } catch {
+      showToast('Gagal memeriksa pembaruan', 'error');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const isGroupOnline = currentGroup?.storage_mode === 'online';
   const pendingSync = state.syncQueue?.length || 0;
@@ -158,6 +203,9 @@ export default function Settings() {
               budgets: imported.budgets || [],
               savingsGoals: imported.savingsGoals || [],
               debtRecords: imported.debtRecords || [],
+              wallets: imported.wallets || [],
+              recurringTransactions: imported.recurringTransactions || [],
+              splitBills: imported.splitBills || [],
             }
           });
           showToast('Data berhasil di-restore dari backup!');
@@ -196,7 +244,7 @@ export default function Settings() {
           className="card animate-in" 
           style={{ padding: 16, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10 }}
         >
-          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(245,158,11,0.15)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyCenter: 'center', padding: 8 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(245,158,11,0.15)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
             <Target size={20} />
           </div>
           <div style={{ fontWeight: 700, fontSize: '.9rem' }}>Tabungan</div>
@@ -208,7 +256,7 @@ export default function Settings() {
           className="card animate-in" 
           style={{ padding: 16, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10 }}
         >
-          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(16,185,129,0.15)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyCenter: 'center', padding: 8 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(16,185,129,0.15)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
             <HandCoins size={20} />
           </div>
           <div style={{ fontWeight: 700, fontSize: '.9rem' }}>Hutang</div>
@@ -216,15 +264,51 @@ export default function Settings() {
         </div>
 
         <div 
+          onClick={() => navigate('/wallets')}
+          className="card animate-in" 
+          style={{ padding: 16, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10 }}
+        >
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(99,102,241,0.15)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
+            <Wallet size={20} />
+          </div>
+          <div style={{ fontWeight: 700, fontSize: '.9rem' }}>Dompet</div>
+          <div style={{ fontSize: '.7rem', color: 'var(--text-muted)' }}>Rekening & transfer</div>
+        </div>
+
+        <div 
+          onClick={() => navigate('/recurring')}
+          className="card animate-in" 
+          style={{ padding: 16, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10 }}
+        >
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(139,92,246,0.15)', color: '#a78bfa', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
+            <Repeat size={20} />
+          </div>
+          <div style={{ fontWeight: 700, fontSize: '.9rem' }}>Rutin</div>
+          <div style={{ fontSize: '.7rem', color: 'var(--text-muted)' }}>Jadwal berkala</div>
+        </div>
+
+        <div 
+          onClick={() => navigate('/split-bills')}
+          className="card animate-in" 
+          style={{ padding: 16, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10 }}
+        >
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(236,72,153,0.15)', color: '#f472b6', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
+            <ReceiptText size={20} />
+          </div>
+          <div style={{ fontWeight: 700, fontSize: '.9rem' }}>Patungan</div>
+          <div style={{ fontSize: '.7rem', color: 'var(--text-muted)' }}>Split bill anggota</div>
+        </div>
+
+        <div 
           onClick={() => navigate('/reports')}
           className="card animate-in" 
-          style={{ padding: 16, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10, gridColumn: 'span 2' }}
+          style={{ padding: 16, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10 }}
         >
-          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(59,130,246,0.15)', color: 'var(--info)', display: 'flex', alignItems: 'center', justifyCenter: 'center', padding: 8 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(59,130,246,0.15)', color: 'var(--info)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
             <BarChart3 size={20} />
           </div>
-          <div style={{ fontWeight: 700, fontSize: '.9rem' }}>Laporan Keuangan</div>
-          <div style={{ fontSize: '.7rem', color: 'var(--text-muted)' }}>Statistik detail pengeluaran & pemasukan</div>
+          <div style={{ fontWeight: 700, fontSize: '.9rem' }}>Laporan</div>
+          <div style={{ fontSize: '.7rem', color: 'var(--text-muted)' }}>Analisis & ekspor</div>
         </div>
       </div>
 
@@ -495,6 +579,20 @@ export default function Settings() {
           sub="Muat data dari file backup JSON"
           onClick={handleImport}
         />
+        {currentGroup?.id === 'g_demo_project' && (
+          <SettingRow
+            icon={<RefreshCw size={16} />}
+            iconBg="rgba(245,158,11,0.12)" iconColor="var(--warning)"
+            label="Muat Ulang Data Demo"
+            sub="Kembalikan data simulasi 6 bulan ke kondisi awal"
+            onClick={() => {
+              if (confirm('Muat ulang data simulasi? Perubahan demo saat ini akan direset.')) {
+                dispatch({ type: 'MERGE_DATA', payload: createDemoData() });
+                showToast('Data simulasi demo berhasil dimuat ulang');
+              }
+            }}
+          />
+        )}
         <SettingRow
           icon={<Trash2 size={16} />}
           iconBg="rgba(239,68,68,0.12)" iconColor="var(--danger)"
@@ -509,10 +607,48 @@ export default function Settings() {
         />
       </SettingsSection>
 
+      {/* Version & Update Manager */}
+      <SettingsSection title="Versi & Pembaruan">
+        <SettingRow
+          icon={<Sparkles size={16} />}
+          iconBg="rgba(99,102,241,0.15)" iconColor="var(--accent)"
+          label="Versi Aplikasi"
+          sub={`v${installedInfo.version}${installedInfo.build ? ` (Build ${installedInfo.build})` : ''}`}
+          right={
+            <span className="badge badge-secondary" style={{ fontSize: '.62rem' }}>
+              {installedInfo.platform === 'android' ? 'ANDROID' : 'WEB / PWA'}
+            </span>
+          }
+        />
+        <SettingRow
+          icon={<RefreshCw size={16} className={checkingUpdate ? 'animate-spin' : ''} />}
+          iconBg="rgba(16,185,129,0.12)" iconColor="var(--success)"
+          label={checkingUpdate ? 'Memeriksa pembaruan...' : 'Cek Pembaruan'}
+          sub={
+            updateCheckResult?.hasUpdate
+              ? `Tersedia v${updateCheckResult.latestVersion} — ketuk untuk update in-app`
+              : 'Periksa versi terbaru & terapkan langsung di aplikasi'
+          }
+          right={
+            updateCheckResult?.hasUpdate ? (
+              <span className="badge badge-success" style={{ fontSize: '.62rem' }}>BARU</span>
+            ) : null
+          }
+          onClick={handleCheckUpdate}
+        />
+        <SettingRow
+          icon={<Info size={16} />}
+          iconBg="rgba(59,130,246,0.12)" iconColor="var(--info)"
+          label="Apa yang Baru?"
+          sub="Catatan rilis & daftar pembaruan versi terbaru"
+          onClick={() => setModal('changelog')}
+        />
+      </SettingsSection>
+
       {/* Footer */}
       <div style={{ textAlign: 'center', padding: '20px 0 40px', color: 'var(--text-muted)', fontSize: '.72rem' }}>
         <Shield size={14} style={{ marginBottom: 6 }} />
-        <div style={{ fontWeight: 600 }}>Dompet Bersama v1.1.0</div>
+        <div style={{ fontWeight: 600 }}>Dompet Bersama v{installedInfo.version}</div>
         <div style={{ marginTop: 2 }}>Data Anda terenkripsi & aman</div>
       </div>
 
@@ -556,6 +692,43 @@ export default function Settings() {
             <button type="submit" className="btn btn-primary btn-block">Simpan</button>
           </div>
         </form>
+      </Modal>
+
+      <Modal isOpen={modal === 'changelog'} onClose={() => setModal(null)} title={`Catatan Rilis v${releaseNotes?.version || installedInfo.version}`}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {releaseNotes?.title && (
+            <div style={{ fontWeight: 700, fontSize: '.95rem', color: 'var(--text-primary)' }}>
+              {releaseNotes.title}
+            </div>
+          )}
+          {releaseNotes?.releasedAt && (
+            <div className="text-xs text-muted">
+              Dirilis: {new Date(releaseNotes.releasedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+            </div>
+          )}
+          {Array.isArray(releaseNotes?.changelog) && releaseNotes.changelog.length > 0 ? (
+            <ul className="update-gate-changelog" style={{ margin: 0, maxHeight: 240 }}>
+              {releaseNotes.changelog.map((item, idx) => (
+                <li key={idx}>{item}</li>
+              ))}
+            </ul>
+          ) : (
+            <div className="text-sm text-muted">Belum ada catatan rilis tambahan untuk versi ini.</div>
+          )}
+          <div className="flex gap-8 mt-8">
+            <button type="button" className="btn btn-secondary btn-block" onClick={() => setModal(null)}>Tutup</button>
+            <button
+              type="button"
+              className="btn btn-primary btn-block"
+              onClick={() => {
+                setModal(null);
+                handleCheckUpdate();
+              }}
+            >
+              <RefreshCw size={15} /> Cek Update
+            </button>
+          </div>
+        </div>
       </Modal>
 
       <style dangerouslySetInnerHTML={{ __html: `

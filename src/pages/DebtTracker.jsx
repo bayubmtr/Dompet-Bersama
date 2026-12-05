@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { useApp } from '../context/appContext.js';
 import Modal from '../components/Modal.jsx';
 import CurrencyInput from '../components/CurrencyInput.jsx';
-import { formatCurrency, formatDate } from '../utils/helpers.js';
+import { formatCurrency, formatDate, getTodayDate } from '../utils/helpers.js';
 import { Plus, Trash2, CheckCircle, ArrowUpRight, ArrowDownLeft, Calendar, Pencil } from 'lucide-react';
 
 export default function DebtTracker() {
-  const { groupDebts, state, dispatch, showToast } = useApp();
+  const { groupDebts, groupWallets, state, dispatch, showToast } = useApp();
   const [showModal, setShowModal] = useState(false);
   const [editDebt, setEditDebt] = useState(null);
   const [tab, setTab] = useState('active');
   const [payId, setPayId] = useState(null);
   const [payAmount, setPayAmount] = useState('');
+  const [recordTx, setRecordTx] = useState(true);
   const [form, setForm] = useState({ 
     person_name: '', 
     type: 'owe', 
@@ -46,11 +47,16 @@ export default function DebtTracker() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.person_name || !form.amount) { 
+    const numericAmount = parseFloat(form.amount);
+    if (!form.person_name.trim() || !form.amount) { 
       showToast('Nama & jumlah wajib diisi', 'error'); 
       return; 
     }
-    const payload = { group_id: state.currentGroup, ...form, amount: parseFloat(form.amount) };
+    if (Number.isNaN(numericAmount) || numericAmount <= 0) {
+      showToast('Jumlah harus lebih dari Rp 0', 'error');
+      return;
+    }
+    const payload = { group_id: state.currentGroup, ...form, amount: numericAmount };
     if (editDebt) {
       dispatch({ type: 'UPDATE_DEBT', payload: { ...payload, id: editDebt.id } });
       showToast('Catatan diperbarui');
@@ -61,10 +67,29 @@ export default function DebtTracker() {
     setShowModal(false);
   };
 
-  const handlePay = (debtId) => {
-    if (!payAmount || parseFloat(payAmount) <= 0) return;
-    dispatch({ type: 'PAY_DEBT', payload: { debtId, amount: parseFloat(payAmount) } });
-    showToast('Pembayaran berhasil'); 
+  const handlePay = (debt) => {
+    const numericPay = parseFloat(payAmount);
+    if (!payAmount || Number.isNaN(numericPay) || numericPay <= 0) {
+      showToast('Masukkan nominal pembayaran yang valid', 'error');
+      return;
+    }
+    dispatch({ type: 'PAY_DEBT', payload: { debtId: debt.id, amount: numericPay } });
+    if (recordTx) {
+      dispatch({
+        type: 'ADD_TRANSACTION',
+        payload: {
+          group_id: state.currentGroup,
+          user_id: state.currentUser,
+          category_id: null,
+          wallet_id: groupWallets[0]?.id || null,
+          amount: numericPay,
+          type: debt.type === 'owe' ? 'expense' : 'income',
+          description: `${debt.type === 'owe' ? 'Bayar Hutang' : 'Terima Piutang'}: ${debt.person_name}`,
+          date: getTodayDate(),
+        },
+      });
+    }
+    showToast(recordTx ? 'Pembayaran dicatat ke arus kas' : 'Pembayaran berhasil'); 
     setPayId(null); 
     setPayAmount('');
   };
@@ -95,7 +120,7 @@ export default function DebtTracker() {
 
       <div className="tabs mb-20">
         <button className={tab === 'active' ? 'active' : ''} onClick={() => setTab('active')}>Aktif ({active.length})</button>
-        <button className={tab === 'settled' ? 'active' : ''} onClick={() => setTab('settled')}>Lunas</button>
+        <button className={tab === 'settled' ? 'active' : ''} onClick={() => setTab('settled')}>Lunas ({settled.length})</button>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -139,7 +164,7 @@ export default function DebtTracker() {
                   <div style={{ height: 6, background: 'var(--bg-input)', borderRadius: 3, overflow: 'hidden', marginBottom: 6 }}>
                     <div style={{ 
                       height: '100%', background: 'var(--accent)', 
-                      width: `${((debt.amount - debt.remaining_amount) / debt.amount) * 100}%`,
+                      width: `${debt.amount > 0 ? Math.min(100, ((debt.amount - debt.remaining_amount) / debt.amount) * 100) : 0}%`,
                       transition: 'width 0.5s ease'
                     }} />
                   </div>
@@ -153,7 +178,10 @@ export default function DebtTracker() {
                 <div className="mt-20 pt-16 border-t flex gap-10 justify-end">
                   <button className="btn btn-secondary btn-sm" onClick={() => openEdit(debt)}><Pencil size={16} /> Edit</button>
                   <button className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => {
-                    if (confirm('Hapus catatan ini?')) dispatch({ type: 'DELETE_DEBT', payload: debt.id });
+                    if (confirm('Hapus catatan ini?')) {
+                      dispatch({ type: 'DELETE_DEBT', payload: debt.id });
+                      showToast('Catatan dihapus');
+                    }
                   }}><Trash2 size={16} /></button>
                 </div>
               )}
@@ -162,22 +190,29 @@ export default function DebtTracker() {
               {debt.status !== 'settled' && (
                 <div className="mt-20 pt-16 border-t flex gap-10">
                   {payId === debt.id ? (
-                    <div className="flex gap-8 w-full animate-in">
-                      <CurrencyInput
-                        value={payAmount}
-                        onChange={setPayAmount}
-                        placeholder="Jumlah cicilan..."
-                        style={{ flex: 1 }}
-                      />
-                      <button className="btn btn-primary btn-sm" onClick={() => handlePay(debt.id)}>Simpan</button>
-                      <button className="btn btn-secondary btn-sm" onClick={() => setPayId(null)}>Batal</button>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+                      <div className="flex gap-8 w-full animate-in" style={{ flexWrap: 'wrap' }}>
+                        <CurrencyInput
+                          value={payAmount}
+                          onChange={setPayAmount}
+                          placeholder="Jumlah cicilan..."
+                          style={{ flex: 1, minWidth: 140 }}
+                        />
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => setPayAmount(String(debt.remaining_amount))}>Lunasi</button>
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => handlePay(debt)}>Simpan</button>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setPayId(null); setPayAmount(''); }}>Batal</button>
+                      </div>
+                      <label className="flex items-center gap-8 text-xs text-muted" style={{ cursor: 'pointer' }}>
+                        <input type="checkbox" checked={recordTx} onChange={e => setRecordTx(e.target.checked)} />
+                        Catat ke arus kas grup ({debt.type === 'owe' ? 'pengeluaran' : 'pemasukan'})
+                      </label>
                     </div>
                   ) : (
                     <>
                       <button 
                         className="btn btn-secondary btn-sm flex-1" 
                         style={{ background: 'rgba(99, 102, 241, 0.05)', color: 'var(--accent)', border: '1px solid rgba(99, 102, 241, 0.1)' }}
-                        onClick={() => setPayId(debt.id)}
+                        onClick={() => { setPayId(debt.id); setRecordTx(true); }}
                       >
                         <CheckCircle size={16} /> Cicil / Lunas
                       </button>
@@ -187,7 +222,12 @@ export default function DebtTracker() {
                       <button 
                         className="btn btn-secondary btn-sm" 
                         style={{ color: 'var(--danger)', padding: '8px 12px' }}
-                        onClick={() => { if(confirm('Hapus catatan ini?')) dispatch({ type: 'DELETE_DEBT', payload: debt.id }) }}
+                        onClick={() => {
+                          if (confirm('Hapus catatan ini?')) {
+                            dispatch({ type: 'DELETE_DEBT', payload: debt.id });
+                            showToast('Catatan dihapus');
+                          }
+                        }}
                       >
                         <Trash2 size={16} />
                       </button>

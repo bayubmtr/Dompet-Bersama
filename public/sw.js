@@ -31,8 +31,13 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
   if (url.pathname.startsWith('/api/')) return;
-  // APK selalu diambil langsung agar service worker tidak menyajikan build lama.
-  if (url.pathname.endsWith('.apk')) return;
+  // Manifest versi dan APK selalu diambil langsung agar tidak menyajikan versi lama.
+  if (
+    url.pathname === '/version.json' ||
+    url.pathname === '/android-release.json' ||
+    url.pathname === '/android-update-policy.json' ||
+    url.pathname.endsWith('.apk')
+  ) return;
 
   event.respondWith(
     fetch(event.request)
