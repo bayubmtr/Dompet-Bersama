@@ -1,4 +1,5 @@
 import { formatCurrency, formatDate, formatDateShort, formatMonth, getCategoryColor } from './helpers.js';
+import { exportTextFile } from '../services/nativeExport.js';
 
 /**
  * Convert a Date object to local YYYY-MM-DD key without UTC shift.
@@ -587,7 +588,7 @@ const escapeCsv = (val) => {
 /**
  * Build and download a UTF-8 CSV financial report with summary header and transaction rows.
  */
-export const exportReportCsv = ({
+export const exportReportCsv = async ({
   transactions = [],
   categories = [],
   groupMembers = [],
@@ -630,15 +631,138 @@ export const exportReportCsv = ({
   }
 
   const csvContent = `\uFEFF${lines.join('\r\n')}`;
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  return exportTextFile({
+    filename,
+    mimeType: 'text/csv;charset=utf-8',
+    content: csvContent,
+  });
+};
+
+const escapeHtml = (val) =>
+  String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/**
+ * Build a self-contained printable HTML document for Android native Print/PDF export.
+ */
+export const buildReportPrintHtml = ({
+  groupName = 'Dompet Bersama',
+  periodLabel = '',
+  openingBalance = 0,
+  summary,
+  closingBalance,
+  categoryBreakdown = [],
+  transactions = [],
+  categories = [],
+  groupMembers = [],
+  users = [],
+}) => {
+  const net = summary?.net || 0;
+  const finalClosing = closingBalance !== undefined ? closingBalance : openingBalance + net;
+  const sortedTxs = [...transactions].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  const categoryRowsHtml = categoryBreakdown
+    .map(
+      (c) => `
+      <tr>
+        <td>${escapeHtml(c.name)}</td>
+        <td class="num">${c.count}</td>
+        <td class="num">${escapeHtml(formatCurrency(c.amount))}</td>
+        <td class="num">${c.pct}%</td>
+      </tr>`
+    )
+    .join('');
+
+  const txRowsHtml = sortedTxs
+    .map((tx) => {
+      const cat = categories.find((c) => c.id === tx.category_id);
+      const member = groupMembers.find((m) => m.user_id === tx.user_id);
+      const user = users.find((u) => u.id === tx.user_id);
+      const memberName = member?.nickname || user?.name || 'Anggota';
+      const isIncome = tx.type === 'income';
+      return `
+      <tr>
+        <td>${escapeHtml((tx.date || '').slice(0, 10))}</td>
+        <td>${escapeHtml(tx.description || cat?.name || '-')}</td>
+        <td>${escapeHtml(cat?.name || 'Lainnya')}</td>
+        <td>${escapeHtml(memberName)}</td>
+        <td class="num ${isIncome ? 'in' : 'out'}">${isIncome ? '+' : '-'}${escapeHtml(formatCurrency(tx.amount))}</td>
+      </tr>`;
+    })
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Laporan Keuangan — ${escapeHtml(groupName)}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f1715; background: #fff; margin: 0; padding: 24px; font-size: 12px; line-height: 1.5; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .sub { color: #44514d; margin: 0 0 18px; font-size: 13px; }
+    .grid { display: table; width: 100%; border-collapse: separate; border-spacing: 8px 0; margin: 0 -8px 18px; }
+    .box { display: table-cell; width: 25%; border: 1px solid #d5dcd7; border-radius: 8px; padding: 10px 12px; background: #f8faf9; vertical-align: top; }
+    .box.closing { border-color: #0d7a5f; background: #eef7f4; }
+    .box-label { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #44514d; font-weight: 700; }
+    .box-val { font-size: 14px; font-weight: 800; margin-top: 4px; }
+    h2 { font-size: 14px; margin: 20px 0 8px; border-bottom: 2px solid #0d7a5f; padding-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+    th, td { border-bottom: 1px solid #e2e8e4; padding: 7px 6px; text-align: left; }
+    th { font-size: 10px; text-transform: uppercase; color: #44514d; background: #f4f5f2; }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .in { color: #0d7a5f; font-weight: 700; }
+    .out { color: #be123c; font-weight: 700; }
+    .footer { margin-top: 24px; font-size: 10px; color: #64748b; text-align: right; }
+  </style>
+</head>
+<body>
+  <h1>Laporan Keuangan — ${escapeHtml(groupName)}</h1>
+  <p class="sub">Periode: ${escapeHtml(periodLabel)} · ${summary?.totalCount || sortedTxs.length} transaksi</p>
+
+  <div class="grid">
+    <div class="box">
+      <div class="box-label">Saldo Awal</div>
+      <div class="box-val">${escapeHtml(formatCurrency(openingBalance))}</div>
+    </div>
+    <div class="box">
+      <div class="box-label">+ Pemasukan</div>
+      <div class="box-val in">${escapeHtml(formatCurrency(summary?.income || 0))}</div>
+    </div>
+    <div class="box">
+      <div class="box-label">− Pengeluaran</div>
+      <div class="box-val out">${escapeHtml(formatCurrency(summary?.expense || 0))}</div>
+    </div>
+    <div class="box closing">
+      <div class="box-label">= Saldo Akhir</div>
+      <div class="box-val">${escapeHtml(formatCurrency(finalClosing))}</div>
+    </div>
+  </div>
+
+  ${categoryBreakdown.length > 0 ? `
+  <h2>Ringkasan Kategori</h2>
+  <table>
+    <thead>
+      <tr><th>Kategori</th><th class="num">Trx</th><th class="num">Nominal</th><th class="num">Porsi</th></tr>
+    </thead>
+    <tbody>${categoryRowsHtml}</tbody>
+  </table>` : ''}
+
+  <h2>Rincian Transaksi</h2>
+  ${sortedTxs.length === 0 ? '<p>Tidak ada transaksi pada periode ini.</p>' : `
+  <table>
+    <thead>
+      <tr><th>Tanggal</th><th>Deskripsi</th><th>Kategori</th><th>Anggota</th><th class="num">Nominal</th></tr>
+    </thead>
+    <tbody>${txRowsHtml}</tbody>
+  </table>`}
+
+  <div class="footer">Dicetak dari Dompet Bersama · ${escapeHtml(new Date().toLocaleString('id-ID'))}</div>
+</body>
+</html>`;
 };
 
 /**

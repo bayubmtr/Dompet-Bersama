@@ -1,6 +1,7 @@
 import { useApp } from '../context/appContext.js';
 import { getInitials, getAvatarColor } from '../utils/helpers.js';
 import { createDemoData } from '../data/demoData.js';
+import { exportTextFile } from '../services/nativeExport.js';
 import { useNavigate } from 'react-router-dom';
 import {
   Download, Upload, Cloud, CloudOff, Trash2, LogOut, ChevronRight,
@@ -161,18 +162,26 @@ export default function Settings() {
     showToast(editCategory ? 'Kategori diperbarui' : 'Kategori ditambahkan');
   };
 
-  const handleExport = () => {
-    const backupData = {
-      ...state,
-      exportedAt: new Date().toISOString(),
-      version: '1.0.0'
-    };
-    const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `dompet-backup-${Date.now()}.json`;
-    a.click(); URL.revokeObjectURL(url);
-    showToast('Backup berhasil diunduh');
+  const handleExport = async () => {
+    try {
+      const backupData = {
+        ...state,
+        exportedAt: new Date().toISOString(),
+        version: installedInfo.version || '1.4.0'
+      };
+      const res = await exportTextFile({
+        filename: `dompet-backup-${Date.now()}.json`,
+        mimeType: 'application/json',
+        content: JSON.stringify(backupData, null, 2),
+      });
+      if (res?.platform === 'android') {
+        showToast(res.savedToDownloads ? 'Backup tersimpan di Download & siap dibagikan' : 'Backup siap disimpan / dibagikan');
+      } else {
+        showToast('Backup berhasil diunduh');
+      }
+    } catch {
+      showToast('Gagal mengekspor backup', 'error');
+    }
   };
 
   const handleImport = () => {

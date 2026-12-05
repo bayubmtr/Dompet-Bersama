@@ -24,7 +24,9 @@ import {
   formatCompactIdr,
   exportReportCsv,
   formatReportWhatsappText,
+  buildReportPrintHtml,
 } from '../utils/reportUtils.js';
+import { printHtmlDocument } from '../services/nativeExport.js';
 import {
   Calendar,
   ChevronLeft,
@@ -321,25 +323,34 @@ export default function Reports() {
     setVisibleCount(PAGE_SIZE);
   };
 
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
     if (filteredTxs.length === 0) {
       showToast('Tidak ada transaksi untuk diekspor pada periode ini', 'error');
       return;
     }
     const safeGroup = (currentGroup?.name || 'dompet-bersama').toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const fileKey = mode === 'month' ? monthStr : `${periodInfo.startDate}_sd_${periodInfo.endDate}`;
-    exportReportCsv({
-      transactions: filteredTxs,
-      categories: groupCategories,
-      groupMembers,
-      users,
-      summary,
-      openingBalance: openingInfo.balance,
-      closingBalance,
-      periodLabel: `${currentGroup?.name || 'Grup'} (${periodInfo.label})`,
-      filename: `laporan-${safeGroup}-${fileKey}.csv`,
-    });
-    showToast('Laporan CSV berhasil diunduh');
+    try {
+      const res = await exportReportCsv({
+        transactions: filteredTxs,
+        categories: groupCategories,
+        groupMembers,
+        users,
+        summary,
+        openingBalance: openingInfo.balance,
+        closingBalance,
+        periodLabel: `${currentGroup?.name || 'Grup'} (${periodInfo.label})`,
+        filename: `laporan-${safeGroup}-${fileKey}.csv`,
+      });
+      if (res?.platform === 'android') {
+        showToast(res.savedToDownloads ? 'CSV tersimpan di Download & siap dibagikan' : 'CSV siap disimpan / dibagikan');
+      } else {
+        showToast('Laporan CSV berhasil diunduh');
+      }
+    } catch (error) {
+      console.error('CSV export error:', error);
+      showToast('Gagal mengekspor laporan CSV', 'error');
+    }
   };
 
   const handleShareWhatsapp = () => {
@@ -358,8 +369,28 @@ export default function Reports() {
     showToast('Ringkasan disalin & membuka WhatsApp');
   };
 
-  const handlePrintPdf = () => {
-    window.print();
+  const handlePrintPdf = async () => {
+    try {
+      const html = buildReportPrintHtml({
+        groupName: currentGroup?.name || 'Dompet Bersama',
+        periodLabel: periodInfo.label,
+        openingBalance: openingInfo.balance,
+        summary,
+        closingBalance,
+        categoryBreakdown,
+        transactions: filteredTxs,
+        categories: groupCategories,
+        groupMembers,
+        users,
+      });
+      await printHtmlDocument({
+        title: `Laporan ${currentGroup?.name || 'Dompet Bersama'} (${periodInfo.label})`,
+        html,
+      });
+    } catch (error) {
+      console.error('PDF print error:', error);
+      showToast('Gagal membuka dialog cetak PDF', 'error');
+    }
   };
 
   // Chart.js data & options
