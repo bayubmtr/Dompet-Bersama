@@ -647,7 +647,7 @@ const escapeHtml = (val) =>
     .replace(/'/g, '&#39;');
 
 /**
- * Build a self-contained printable HTML document for Android native Print/PDF export.
+ * Build a self-contained printable HTML document for both Web iframe print and Android native Print/PDF export.
  */
 export const buildReportPrintHtml = ({
   groupName = 'Dompet Bersama',
@@ -655,7 +655,9 @@ export const buildReportPrintHtml = ({
   openingBalance = 0,
   summary,
   closingBalance,
+  trendData = null,
   categoryBreakdown = [],
+  memberBreakdown = [],
   transactions = [],
   categories = [],
   groupMembers = [],
@@ -664,6 +666,40 @@ export const buildReportPrintHtml = ({
   const net = summary?.net || 0;
   const finalClosing = closingBalance !== undefined ? closingBalance : openingBalance + net;
   const sortedTxs = [...transactions].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const trendBuckets = trendData?.buckets || [];
+
+  const trendRowsHtml = trendBuckets.length > 0
+    ? `
+      <tr class="opening-row">
+        <td>Saldo Awal Periode</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">0</td>
+        <td class="num strong">${escapeHtml(formatCurrency(trendData?.openingBalance ?? openingBalance))}</td>
+      </tr>
+      ${trendBuckets
+        .map(
+          (b) => `
+      <tr>
+        <td>${escapeHtml(b.fullLabel || b.label)}</td>
+        <td class="num in">${b.income > 0 ? `+${escapeHtml(formatCurrency(b.income))}` : '—'}</td>
+        <td class="num out">${b.expense > 0 ? `-${escapeHtml(formatCurrency(b.expense))}` : '—'}</td>
+        <td class="num ${b.net >= 0 ? 'in' : 'out'}">${b.net >= 0 ? '+' : '-'}${escapeHtml(formatCurrency(Math.abs(b.net)))}</td>
+        <td class="num">${b.count}</td>
+        <td class="num strong">${escapeHtml(formatCurrency(b.runningBalance))}</td>
+      </tr>`
+        )
+        .join('')}
+      <tr class="total-row">
+        <td>Total Periode Ini</td>
+        <td class="num in">+${escapeHtml(formatCurrency(summary?.income || 0))}</td>
+        <td class="num out">-${escapeHtml(formatCurrency(summary?.expense || 0))}</td>
+        <td class="num ${net >= 0 ? 'in' : 'out'}">${net >= 0 ? '+' : '-'}${escapeHtml(formatCurrency(Math.abs(net)))}</td>
+        <td class="num">${summary?.totalCount || sortedTxs.length}</td>
+        <td class="num strong">${escapeHtml(formatCurrency(trendData?.closingBalance ?? finalClosing))}</td>
+      </tr>`
+    : '';
 
   const categoryRowsHtml = categoryBreakdown
     .map(
@@ -671,8 +707,22 @@ export const buildReportPrintHtml = ({
       <tr>
         <td>${escapeHtml(c.name)}</td>
         <td class="num">${c.count}</td>
-        <td class="num">${escapeHtml(formatCurrency(c.amount))}</td>
+        <td class="num strong">${escapeHtml(formatCurrency(c.amount))}</td>
         <td class="num">${c.pct}%</td>
+      </tr>`
+    )
+    .join('');
+
+  const memberRowsHtml = memberBreakdown
+    .map(
+      (m) => `
+      <tr>
+        <td>${escapeHtml(m.name)}</td>
+        <td class="num">${m.count}</td>
+        <td class="num in">+${escapeHtml(formatCurrency(m.income))}</td>
+        <td class="num out">-${escapeHtml(formatCurrency(m.expense))}</td>
+        <td class="num">${m.expensePct || 0}%</td>
+        <td class="num ${m.net >= 0 ? 'in' : 'out'}">${m.net >= 0 ? '+' : '-'}${escapeHtml(formatCurrency(Math.abs(m.net)))}</td>
       </tr>`
     )
     .join('');
@@ -686,11 +736,11 @@ export const buildReportPrintHtml = ({
       const isIncome = tx.type === 'income';
       return `
       <tr>
-        <td>${escapeHtml((tx.date || '').slice(0, 10))}</td>
+        <td class="nowrap">${escapeHtml((tx.date || '').slice(0, 10))}</td>
         <td>${escapeHtml(tx.description || cat?.name || '-')}</td>
         <td>${escapeHtml(cat?.name || 'Lainnya')}</td>
         <td>${escapeHtml(memberName)}</td>
-        <td class="num ${isIncome ? 'in' : 'out'}">${isIncome ? '+' : '-'}${escapeHtml(formatCurrency(tx.amount))}</td>
+        <td class="num nowrap ${isIncome ? 'in' : 'out'}">${isIncome ? '+' : '-'}${escapeHtml(formatCurrency(tx.amount))}</td>
       </tr>`;
     })
     .join('');
@@ -701,27 +751,41 @@ export const buildReportPrintHtml = ({
   <meta charset="UTF-8" />
   <title>Laporan Keuangan — ${escapeHtml(groupName)}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f1715; background: #fff; margin: 0; padding: 24px; font-size: 12px; line-height: 1.5; }
-    h1 { font-size: 20px; margin: 0 0 4px; }
-    .sub { color: #44514d; margin: 0 0 18px; font-size: 13px; }
-    .grid { display: table; width: 100%; border-collapse: separate; border-spacing: 8px 0; margin: 0 -8px 18px; }
-    .box { display: table-cell; width: 25%; border: 1px solid #d5dcd7; border-radius: 8px; padding: 10px 12px; background: #f8faf9; vertical-align: top; }
-    .box.closing { border-color: #0d7a5f; background: #eef7f4; }
-    .box-label { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #44514d; font-weight: 700; }
-    .box-val { font-size: 14px; font-weight: 800; margin-top: 4px; }
-    h2 { font-size: 14px; margin: 20px 0 8px; border-bottom: 2px solid #0d7a5f; padding-bottom: 4px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-    th, td { border-bottom: 1px solid #e2e8e4; padding: 7px 6px; text-align: left; }
-    th { font-size: 10px; text-transform: uppercase; color: #44514d; background: #f4f5f2; }
+    @page { size: A4; margin: 14mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { background: #ffffff; color: #111827; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; padding: 18px 20px; font-size: 11.5px; line-height: 1.45; }
+    .header { border-bottom: 2px solid #111827; padding-bottom: 10px; margin-bottom: 16px; }
+    h1 { font-size: 19px; font-weight: 800; color: #111827; margin: 0 0 4px; letter-spacing: -0.01em; }
+    .sub { color: #374151; margin: 0; font-size: 12px; font-weight: 500; }
+    .grid { display: table; width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 8px 0; margin: 0 -8px 18px; }
+    .box { display: table-cell; width: 25%; border: 1.5px solid #d1d5db; border-radius: 6px; padding: 10px 12px; background: #f9fafb; vertical-align: top; break-inside: avoid; page-break-inside: avoid; }
+    .box.closing { border-color: #047857; background: #ecfdf5; }
+    .box-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #374151; font-weight: 700; }
+    .box-val { font-size: 14px; font-weight: 800; color: #111827; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    h2 { font-size: 13px; font-weight: 800; color: #111827; margin: 18px 0 8px; border-bottom: 1.5px solid #111827; padding-bottom: 4px; break-after: avoid; page-break-after: avoid; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; border: 1px solid #d1d5db; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    th, td { border-bottom: 1px solid #d1d5db; padding: 6px 8px; text-align: left; color: #111827; vertical-align: top; }
+    th { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; color: #111827; background: #f3f4f6; border-bottom: 1.5px solid #9ca3af; }
+    tbody tr:nth-child(even) td { background: #fafafa; }
+    tr.opening-row td { background: #f3f4f6; color: #374151; font-weight: 600; }
+    tr.total-row td { background: #ecfdf5; border-top: 1.5px solid #047857; font-weight: 800; }
     th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
-    .in { color: #0d7a5f; font-weight: 700; }
-    .out { color: #be123c; font-weight: 700; }
-    .footer { margin-top: 24px; font-size: 10px; color: #64748b; text-align: right; }
+    .nowrap { white-space: nowrap; }
+    .strong { font-weight: 700; color: #111827; }
+    .in { color: #047857 !important; font-weight: 700; }
+    .out { color: #be123c !important; font-weight: 700; }
+    .empty { color: #374151; font-style: italic; margin: 8px 0 14px; }
+    .footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #d1d5db; font-size: 10px; color: #4b5563; text-align: right; }
   </style>
 </head>
 <body>
-  <h1>Laporan Keuangan — ${escapeHtml(groupName)}</h1>
-  <p class="sub">Periode: ${escapeHtml(periodLabel)} · ${summary?.totalCount || sortedTxs.length} transaksi</p>
+  <div class="header">
+    <h1>Laporan Keuangan — ${escapeHtml(groupName)}</h1>
+    <p class="sub">Periode: ${escapeHtml(periodLabel)} · ${summary?.totalCount || sortedTxs.length} transaksi · Arus Kas Bersih: ${net >= 0 ? '+' : '-'}${escapeHtml(formatCurrency(Math.abs(net)))}</p>
+  </div>
 
   <div class="grid">
     <div class="box">
@@ -742,6 +806,15 @@ export const buildReportPrintHtml = ({
     </div>
   </div>
 
+  ${trendBuckets.length > 0 ? `
+  <h2>Ringkasan Arus Kas per Periode</h2>
+  <table>
+    <thead>
+      <tr><th>Periode</th><th class="num">Pemasukan</th><th class="num">Pengeluaran</th><th class="num">Arus Kas</th><th class="num">Trx</th><th class="num">Saldo Akhir</th></tr>
+    </thead>
+    <tbody>${trendRowsHtml}</tbody>
+  </table>` : ''}
+
   ${categoryBreakdown.length > 0 ? `
   <h2>Ringkasan Kategori</h2>
   <table>
@@ -751,8 +824,17 @@ export const buildReportPrintHtml = ({
     <tbody>${categoryRowsHtml}</tbody>
   </table>` : ''}
 
+  ${memberBreakdown.length > 0 ? `
+  <h2>Ringkasan per Anggota</h2>
+  <table>
+    <thead>
+      <tr><th>Anggota</th><th class="num">Trx</th><th class="num">Pemasukan</th><th class="num">Pengeluaran</th><th class="num">Porsi Keluar</th><th class="num">Selisih Bersih</th></tr>
+    </thead>
+    <tbody>${memberRowsHtml}</tbody>
+  </table>` : ''}
+
   <h2>Rincian Transaksi</h2>
-  ${sortedTxs.length === 0 ? '<p>Tidak ada transaksi pada periode ini.</p>' : `
+  ${sortedTxs.length === 0 ? '<p class="empty">Tidak ada transaksi pada periode ini.</p>' : `
   <table>
     <thead>
       <tr><th>Tanggal</th><th>Deskripsi</th><th>Kategori</th><th>Anggota</th><th class="num">Nominal</th></tr>

@@ -961,6 +961,25 @@ input[type="month"].form-input {
 }
 
 @media print {
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #ffffff;
+    --bg-card: #ffffff;
+    --bg-card-hover: #ffffff;
+    --bg-input: #f3f4f6;
+    --bg-glass: #ffffff;
+    --text-primary: #111827;
+    --text-secondary: #374151;
+    --text-muted: #4b5563;
+    --border: #d1d5db;
+    --border-light: #e5e7eb;
+    --success: #047857;
+    --danger: #be123c;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   .sidebar,
   .top-header,
   .bottom-nav,
@@ -972,8 +991,8 @@ input[type="month"].form-input {
     display: none !important;
   }
   body {
-    background: #fff !important;
-    color: #111 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
   }
   .main-content {
     max-width: 100% !important;
@@ -981,17 +1000,50 @@ input[type="month"].form-input {
   }
   .card,
   .stat-card,
-  .report-reconcile-item {
-    background: #fff !important;
-    color: #111 !important;
-    border-color: #d4d4d8 !important;
+  .report-reconcile-item,
+  .report-cat-row,
+  .report-member-card,
+  .tx-item {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border-color: #d1d5db !important;
     box-shadow: none !important;
     break-inside: avoid;
   }
+  .report-table th {
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+    border-bottom: 1.5px solid #9ca3af !important;
+  }
+  .report-table td {
+    color: #111827 !important;
+    border-bottom: 1px solid #d1d5db !important;
+  }
+  .card-title,
+  .tx-title,
+  .report-reconcile-val,
+  .report-cat-name,
+  .report-member-name {
+    color: #111827 !important;
+  }
   .text-muted,
+  .tx-meta,
   .report-reconcile-sub,
   .report-kpi-sub {
-    color: #52525b !important;
+    color: #4b5563 !important;
+  }
+  .badge {
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+    border: 1px solid #d1d5db !important;
+  }
+  .tx-amount.income,
+  .text-success {
+    color: #047857 !important;
+  }
+  .tx-amount.expense,
+  .text-danger {
+    color: #be123c !important;
   }
 }
 
